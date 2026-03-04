@@ -1,0 +1,76 @@
+---
+title: "Testing & Debugging Airflow DAGs"
+description: "Write unit tests for DAGs, debug task failures, and use best practices for reliable pipelines."
+order: 5
+---
+
+Production DAGs need to be tested and debuggable. A failing pipeline at 3 AM is a data engineer's worst nightmare.
+
+## DAG Validation Tests
+
+```python
+import pytest
+from airflow.models import DagBag
+
+@pytest.fixture
+def dagbag():
+    return DagBag(dag_folder="/dags", include_examples=False)
+
+def test_no_import_errors(dagbag):
+    assert len(dagbag.import_errors) == 0, f"Import errors: {dagbag.import_errors}"
+
+def test_dag_loaded(dagbag):
+    dag = dagbag.get_dag("daily_etl_pipeline")
+    assert dag is not None
+    assert len(dag.tasks) > 0
+
+def test_task_dependencies(dagbag):
+    dag = dagbag.get_dag("daily_etl_pipeline")
+    extract = dag.get_task("extract_data")
+    transform = dag.get_task("transform_data")
+    assert transform.task_id in [t.task_id for t in extract.downstream_list]
+```
+
+## Unit Testing Task Logic
+
+```python
+def transform_orders(raw_data: list[dict]) -> list[dict]:
+    return [
+        {**row, "amount_usd": row["amount"] * row["exchange_rate"]}
+        for row in raw_data
+        if row["amount"] > 0
+    ]
+
+def test_transform_orders():
+    input_data = [
+        {"order_id": 1, "amount": 100, "exchange_rate": 1.2},
+        {"order_id": 2, "amount": -5, "exchange_rate": 1.0},
+        {"order_id": 3, "amount": 200, "exchange_rate": 0.85}
+    ]
+    result = transform_orders(input_data)
+    assert len(result) == 2  # negative amount filtered
+    assert result[0]["amount_usd"] == 120.0
+```
+
+## Debugging Failures
+
+```bash
+# Test a specific task locally
+airflow tasks test daily_etl_pipeline extract_data 2024-03-15
+
+# View task logs
+airflow tasks logs daily_etl_pipeline transform_data 2024-03-15
+
+# List DAG runs
+airflow dags list-runs -d daily_etl_pipeline
+```
+
+## DAG Best Practices
+
+- Keep DAGs idempotent — running twice produces the same result
+- Use `catchup=False` unless you need backfills
+- Set meaningful `retries` and `retry_delay`
+- Always set `email_on_failure` or integrate with Slack/PagerDuty
+- Avoid top-level code in DAG files — it runs on every scheduler heartbeat
+
+> **Golden Rule**: Your DAG file should import fast and define tasks declaratively. Never put heavy computation at the module level.

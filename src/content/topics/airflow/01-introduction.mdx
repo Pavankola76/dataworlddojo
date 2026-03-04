@@ -1,0 +1,63 @@
+---
+title: "Introduction to Apache Airflow"
+description: "Understand Airflow's architecture, DAGs, and how it orchestrates data pipelines."
+order: 1
+---
+
+Apache Airflow is the industry-standard workflow orchestration tool. It lets you define, schedule, and monitor data pipelines as code.
+
+## Core Concepts
+
+**DAG (Directed Acyclic Graph)**: A collection of tasks with defined dependencies. Each DAG represents a pipeline.
+
+**Task**: A single unit of work (run a SQL query, execute a Spark job, call an API).
+
+**Operator**: A template for a task. Airflow provides built-in operators for common tasks.
+
+**Scheduler**: Determines when DAGs run and triggers tasks.
+
+**Executor**: Runs the actual tasks (Local, Celery, or Kubernetes).
+
+## Your First DAG
+
+```python
+from airflow import DAG
+from airflow.operators.python import PythonOperator
+from airflow.operators.bash import BashOperator
+from datetime import datetime, timedelta
+
+default_args = {
+    "owner": "data-team",
+    "retries": 2,
+    "retry_delay": timedelta(minutes=5),
+    "email_on_failure": True
+}
+
+with DAG(
+    dag_id="daily_etl_pipeline",
+    default_args=default_args,
+    schedule="0 6 * * *",
+    start_date=datetime(2024, 1, 1),
+    catchup=False,
+    tags=["etl", "production"]
+) as dag:
+
+    extract = BashOperator(
+        task_id="extract_data",
+        bash_command="python /scripts/extract.py"
+    )
+
+    transform = PythonOperator(
+        task_id="transform_data",
+        python_callable=lambda: print("Transforming...")
+    )
+
+    load = BashOperator(
+        task_id="load_to_warehouse",
+        bash_command="python /scripts/load.py"
+    )
+
+    extract >> transform >> load
+```
+
+> **Why Airflow?** Python-native, 1000+ community operators, integrates with every cloud provider, and gives full pipeline visibility through its web UI.

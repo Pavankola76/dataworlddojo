@@ -1,0 +1,47 @@
+---
+title: "Introduction to Apache Kafka"
+description: "Understand Kafka's architecture, core concepts, and why it is the backbone of modern streaming data platforms."
+order: 1
+---
+
+Apache Kafka is a distributed event streaming platform used by 80% of Fortune 500 companies. It handles trillions of events per day at companies like LinkedIn, Netflix, and Uber.
+
+## What is Kafka?
+
+Kafka is a distributed commit log that acts as a message broker between data producers and consumers. Unlike traditional message queues, Kafka persists messages to disk, enabling replay and fault tolerance.
+
+## Core Concepts
+
+**Topics**: Named channels where messages are published. Think of a topic as a table in a database.
+
+**Partitions**: Topics are split into partitions for parallelism. Each partition is an ordered, append-only log.
+
+**Producers**: Applications that publish messages to topics.
+
+**Consumers**: Applications that read messages from topics.
+
+**Consumer Groups**: A group of consumers that jointly consume a topic. Each partition is consumed by exactly one consumer in the group.
+
+**Brokers**: Kafka servers that store data and serve clients. A Kafka cluster typically has 3+ brokers.
+
+## Architecture Overview
+
+```
+Producers → [Broker 1] [Broker 2] [Broker 3] → Consumers
+                    ↕ Replication ↕
+              
+Topic: "orders" 
+├── Partition 0 → [msg1, msg2, msg5, msg8...]
+├── Partition 1 → [msg3, msg4, msg6, msg9...]
+└── Partition 2 → [msg7, msg10, msg11...]
+```
+
+## Key Properties
+
+- **Durability**: Messages are persisted to disk and replicated across brokers
+- **Ordering**: Messages within a partition are strictly ordered
+- **Scalability**: Adding partitions increases parallelism
+- **Retention**: Messages are retained for a configurable period (default 7 days), not deleted after consumption
+- **Replay**: Consumers can re-read old messages by resetting their offset
+
+> **Data Engineering Context**: Kafka sits at the center of modern data architectures. Raw events flow into Kafka from applications, and then fan out to data lakes, real-time dashboards, ML feature stores, and search indices.

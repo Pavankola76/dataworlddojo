@@ -1,0 +1,98 @@
+---
+title: "Environment Management & Dotfiles"
+description: "Manage environment variables, Python virtual environments, and shell configuration for data engineering."
+order: 5
+---
+
+A well-configured development environment makes you dramatically more productive. Environment variables, aliases, and virtual environments are the foundation.
+
+## Environment Variables
+
+```bash
+# Set for current session
+export DB_HOST="prod-db.example.com"
+export AWS_PROFILE="data-engineering"
+
+# Persist in .bashrc or .zshrc
+echo 'export AWS_DEFAULT_REGION="us-east-1"' >> ~/.bashrc
+source ~/.bashrc
+
+# Use .env files for projects
+cat .env
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=analytics
+
+# Load .env file
+export $(cat .env | xargs)
+```
+
+## Python Virtual Environments
+
+```bash
+# Create a virtual environment
+python3 -m venv .venv
+
+# Activate
+source .venv/bin/activate
+
+# Install dependencies
+pip install -r requirements.txt
+
+# Freeze current packages
+pip freeze > requirements.txt
+
+# Deactivate
+deactivate
+```
+
+## Useful Aliases
+
+```bash
+# Add to ~/.bashrc or ~/.zshrc
+alias ll='ls -la'
+alias gs='git status'
+alias gp='git pull'
+alias dc='docker compose'
+alias k='kubectl'
+alias tf='terraform'
+
+# Data engineering shortcuts
+alias s3ls='aws s3 ls'
+alias airflow-logs='docker compose logs -f airflow-webserver'
+alias spark-ui='open http://localhost:4040'
+
+# Quick CSV inspection
+csvhead() { head -1 "$1" | tr ',' '\n' | cat -n; }
+csvcount() { wc -l "$1" | awk '{print $1 - 1, "rows"}'; }
+```
+
+## Git Configuration
+
+```bash
+git config --global user.name "Pavan"
+git config --global user.email "pavan@example.com"
+git config --global init.defaultBranch main
+
+# Useful git aliases
+git config --global alias.st status
+git config --global alias.co checkout
+git config --global alias.lg "log --oneline --graph --all"
+```
+
+## tmux — Persistent Terminal Sessions
+
+```bash
+# Start a named session (persists if SSH disconnects)
+tmux new -s etl-debug
+
+# Detach from session: Ctrl+B, then D
+# Reattach
+tmux attach -t etl-debug
+
+# Split panes
+# Ctrl+B, % = vertical split
+# Ctrl+B, " = horizontal split
+```
+
+> **Productivity Tip**: Invest 30 minutes configuring your shell environment. Good aliases and shortcuts save hours every week and reduce typos that can cause production issues.

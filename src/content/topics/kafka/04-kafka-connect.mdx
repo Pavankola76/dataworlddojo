@@ -1,0 +1,69 @@
+---
+title: "Kafka Connect & Data Integration"
+description: "Use Kafka Connect to stream data between Kafka and external systems without writing code."
+order: 4
+---
+
+Kafka Connect is a framework for streaming data between Kafka and external systems — databases, cloud storage, search engines — using pre-built connectors.
+
+## How Kafka Connect Works
+
+```
+Source Connector: Database → Kafka Topic
+Sink Connector:   Kafka Topic → Data Lake (S3)
+```
+
+## Common Connectors
+
+- **Debezium** (CDC): Captures row-level changes from PostgreSQL, MySQL, MongoDB
+- **JDBC Source**: Polls relational databases on a schedule
+- **S3 Sink**: Writes Kafka topics to S3 as Parquet/JSON/Avro files
+- **Elasticsearch Sink**: Indexes Kafka messages for search
+- **Snowflake Sink**: Loads data directly into Snowflake tables
+
+## Deploying a Debezium PostgreSQL Source
+
+```json
+{
+  "name": "postgres-orders-source",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "database.hostname": "postgres-host",
+    "database.port": "5432",
+    "database.user": "cdc_user",
+    "database.password": "${env:DB_PASSWORD}",
+    "database.dbname": "ecommerce",
+    "table.include.list": "public.orders,public.customers",
+    "topic.prefix": "cdc",
+    "plugin.name": "pgoutput",
+    "slot.name": "debezium_slot"
+  }
+}
+```
+
+This creates topics `cdc.public.orders` and `cdc.public.customers` that capture every INSERT, UPDATE, and DELETE.
+
+## S3 Sink Connector
+
+```json
+{
+  "name": "s3-orders-sink",
+  "config": {
+    "connector.class": "io.confluent.connect.s3.S3SinkConnector",
+    "tasks.max": "3",
+    "topics": "cdc.public.orders",
+    "s3.bucket.name": "data-lake-raw",
+    "s3.region": "us-east-1",
+    "format.class": "io.confluent.connect.s3.format.parquet.ParquetFormat",
+    "flush.size": "10000",
+    "rotate.interval.ms": "600000",
+    "partitioner.class": "io.confluent.connect.storage.partitioner.TimeBasedPartitioner",
+    "path.format": "'year'=YYYY/'month'=MM/'day'=dd/'hour'=HH",
+    "partition.duration.ms": "3600000",
+    "timestamp.extractor": "RecordField",
+    "timestamp.field": "order_date"
+  }
+}
+```
+
+> **Architecture Pattern**: The combination of Debezium (CDC) → Kafka → S3 Sink is one of the most common real-time data lake ingestion patterns in production. It eliminates the need for batch ETL from operational databases.

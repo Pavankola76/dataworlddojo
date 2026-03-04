@@ -1,0 +1,80 @@
+---
+title: "AWS Glue — Serverless ETL"
+description: "Build serverless ETL pipelines with AWS Glue, Crawlers, and the Glue Data Catalog."
+order: 2
+---
+
+AWS Glue is a fully managed, serverless ETL service. You write transformation logic and Glue handles provisioning, scaling, and infrastructure.
+
+## Glue Components
+
+**Data Catalog**: A centralized metadata repository — stores table schemas, partitions, and data locations.
+
+**Crawlers**: Automatically scan data in S3 and populate the Data Catalog with table definitions.
+
+**ETL Jobs**: PySpark scripts that read, transform, and write data. Glue manages the Spark cluster.
+
+## Creating a Crawler
+
+```python
+import boto3
+
+glue = boto3.client("glue")
+
+glue.create_crawler(
+    Name="raw-events-crawler",
+    Role="arn:aws:iam::123456789:role/GlueServiceRole",
+    DatabaseName="raw_db",
+    Targets={
+        "S3Targets": [{"Path": "s3://data-lake/raw/events/"}]
+    },
+    SchemaChangePolicy={
+        "UpdateBehavior": "UPDATE_IN_DATABASE",
+        "DeleteBehavior": "LOG"
+    }
+)
+
+# Run the crawler
+glue.start_crawler(Name="raw-events-crawler")
+```
+
+## Writing a Glue ETL Job
+
+```python
+import sys
+from awsglue.transforms import *
+from awsglue.utils import getResolvedOptions
+from pyspark.context import SparkContext
+from awsglue.context import GlueContext
+from awsglue.job import Job
+
+args = getResolvedOptions(sys.argv, ["JOB_NAME"])
+sc = SparkContext()
+glueContext = GlueContext(sc)
+spark = glueContext.spark_session
+job = Job(glueContext)
+job.init(args["JOB_NAME"], args)
+
+# Read from Data Catalog
+raw_df = glueContext.create_dynamic_frame.from_catalog(
+    database="raw_db",
+    table_name="events"
+)
+
+# Convert to Spark DataFrame for transformations
+df = raw_df.toDF()
+df_clean = df.filter(df["event_type"].isNotNull()) \
+             .withColumn("event_date", df["timestamp"].cast("date"))
+
+# Write to curated zone
+glueContext.write_dynamic_frame.from_options(
+    frame=DynamicFrame.fromDF(df_clean, glueContext, "clean"),
+    connection_type="s3",
+    connection_options={"path": "s3://data-lake/curated/events/"},
+    format="parquet"
+)
+
+job.commit()
+```
+
+> **Glue vs EMR**: Use Glue for scheduled batch ETL under 1 hour. Use EMR for long-running jobs, interactive notebooks, or when you need full Spark configuration control.

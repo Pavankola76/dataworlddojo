@@ -1,0 +1,90 @@
+---
+title: "Airflow on AWS — MWAA & Production Deployment"
+description: "Deploy Airflow in production using AWS MWAA and integrate with AWS data services."
+order: 6
+---
+
+Amazon Managed Workflows for Apache Airflow (MWAA) is the most common way to run Airflow in production on AWS.
+
+## MWAA Setup
+
+MWAA manages the Airflow scheduler, workers, and web server for you. You provide:
+- A S3 bucket with your DAG files
+- A `requirements.txt` for Python dependencies
+- VPC and networking configuration
+
+```
+S3 Bucket
+├── dags/
+│   ├── daily_etl.py
+│   └── weekly_report.py
+├── requirements.txt
+└── plugins/
+    └── custom_operators/
+```
+
+## AWS Service Integration
+
+```python
+from airflow.providers.amazon.aws.operators.glue import GlueJobOperator
+from airflow.providers.amazon.aws.operators.emr import EmrAddStepsOperator
+from airflow.providers.amazon.aws.transfers.s3_to_redshift import S3ToRedshiftOperator
+
+# Trigger a Glue ETL job
+glue_task = GlueJobOperator(
+    task_id="run_glue_job",
+    job_name="raw_to_staging",
+    script_args={"--date": "{{ ds }}"},
+    aws_conn_id="aws_default"
+)
+
+# Copy from S3 to Redshift
+load_task = S3ToRedshiftOperator(
+    task_id="load_to_redshift",
+    schema="staging",
+    table="events",
+    s3_bucket="data-lake",
+    s3_key="curated/events/{{ ds }}/",
+    copy_options=["FORMAT AS PARQUET"],
+    redshift_conn_id="redshift_default"
+)
+
+# Trigger EMR Spark job
+emr_task = EmrAddStepsOperator(
+    task_id="run_spark_job",
+    job_flow_id="j-XXXXXXXXXXXXX",
+    steps=[{
+        "Name": "Process Orders",
+        "ActionOnFailure": "CONTINUE",
+        "HadoopJarStep": {
+            "Jar": "command-runner.jar",
+            "Args": ["spark-submit", "s3://scripts/process_orders.py"]
+        }
+    }]
+)
+
+glue_task >> load_task >> emr_task
+```
+
+## Monitoring and Alerting
+
+```python
+from airflow.providers.slack.operators.slack_webhook import SlackWebhookOperator
+
+def on_failure_callback(context):
+    slack_alert = SlackWebhookOperator(
+        task_id="slack_alert",
+        slack_webhook_conn_id="slack_webhook",
+        message=f"Task failed: {context['task_instance'].task_id}\nDAG: {context['dag'].dag_id}\nExecution: {context['ds']}"
+    )
+    slack_alert.execute(context)
+
+with DAG(
+    dag_id="production_pipeline",
+    on_failure_callback=on_failure_callback,
+    ...
+) as dag:
+    pass
+```
+
+> **MWAA vs Self-Managed**: MWAA costs more but eliminates operational burden. For teams under 5 data engineers, MWAA is almost always the right choice.

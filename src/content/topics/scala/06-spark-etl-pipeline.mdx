@@ -1,0 +1,87 @@
+---
+title: "Building a Spark ETL Pipeline in Scala"
+description: "Build a complete end-to-end ETL pipeline using Scala and Apache Spark."
+order: 6
+---
+
+Let us bring everything together by building a production-style ETL pipeline in Scala.
+
+## Project Structure
+
+```
+spark-etl/
+├── build.sbt
+├── src/main/scala/
+│   ├── ETLJob.scala
+│   ├── Transformations.scala
+│   └── models/Employee.scala
+```
+
+## build.sbt
+
+```scala
+name := "spark-etl"
+version := "1.0"
+scalaVersion := "2.12.18"
+
+libraryDependencies ++= Seq(
+  "org.apache.spark" %% "spark-sql" % "3.5.0" % "provided",
+  "org.apache.spark" %% "spark-core" % "3.5.0" % "provided"
+)
+```
+
+## The ETL Job
+
+```scala
+import org.apache.spark.sql.{SparkSession, DataFrame}
+import org.apache.spark.sql.functions._
+
+object ETLJob {
+  def main(args: Array[String]): Unit = {
+    val spark = SparkSession.builder()
+      .appName("EmployeeETL")
+      .getOrCreate()
+
+    // EXTRACT
+    val rawDF = spark.read
+      .option("header", "true")
+      .option("inferSchema", "true")
+      .csv("s3a://raw-bucket/employees/")
+
+    // TRANSFORM
+    val cleanDF = transform(rawDF)
+
+    // LOAD
+    cleanDF.write
+      .mode("overwrite")
+      .partitionBy("department")
+      .parquet("s3a://curated-bucket/employees/")
+
+    spark.stop()
+  }
+
+  def transform(df: DataFrame): DataFrame = {
+    df.filter(col("salary").isNotNull)
+      .withColumn("salary", col("salary").cast("double"))
+      .withColumn("hire_year", year(col("hire_date")))
+      .withColumn("tenure_bucket", when(col("hire_year") < 2020, "Senior")
+        .when(col("hire_year") < 2023, "Mid")
+        .otherwise("Junior"))
+      .dropDuplicates("employee_id")
+  }
+}
+```
+
+## Submitting the Job
+
+```bash
+spark-submit \
+  --class ETLJob \
+  --master yarn \
+  --deploy-mode cluster \
+  --num-executors 10 \
+  --executor-memory 4g \
+  target/scala-2.12/spark-etl_2.12-1.0.jar
+```
+
+> **Production Best Practice**: Always separate your transformation logic into testable functions. Write unit tests for `transform()` using small sample DataFrames before deploying to a cluster.

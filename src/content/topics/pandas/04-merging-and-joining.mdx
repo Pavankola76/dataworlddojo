@@ -1,0 +1,74 @@
+---
+title: "Merging, Joining & Concatenating"
+description: "Combine multiple DataFrames using merge, join, and concat operations."
+order: 4
+---
+
+Real-world data pipelines rarely work with a single table. Joining datasets is a critical skill.
+
+## pd.merge() — SQL-Style Joins
+
+```python
+import pandas as pd
+
+orders = pd.DataFrame({
+    "order_id": [1, 2, 3, 4],
+    "customer_id": [101, 102, 101, 103],
+    "amount": [250, 180, 420, 90]
+})
+
+customers = pd.DataFrame({
+    "customer_id": [101, 102, 104],
+    "name": ["Alice", "Bob", "Diana"]
+})
+
+# Inner Join (default)
+inner = pd.merge(orders, customers, on="customer_id", how="inner")
+
+# Left Join — keep all orders even if no matching customer
+left = pd.merge(orders, customers, on="customer_id", how="left")
+
+# Right Join
+right = pd.merge(orders, customers, on="customer_id", how="right")
+
+# Full Outer Join
+outer = pd.merge(orders, customers, on="customer_id", how="outer")
+```
+
+## Joining on Different Column Names
+
+```python
+# When key columns have different names
+orders_v2 = orders.rename(columns={"customer_id": "cust_id"})
+result = pd.merge(orders_v2, customers, left_on="cust_id", right_on="customer_id")
+```
+
+## pd.concat() — Stacking DataFrames
+
+Use `concat` to vertically stack (union) or horizontally combine DataFrames.
+
+```python
+jan_orders = pd.DataFrame({"order_id": [1, 2], "amount": [100, 200]})
+feb_orders = pd.DataFrame({"order_id": [3, 4], "amount": [150, 300]})
+
+# Vertical stack (like SQL UNION ALL)
+all_orders = pd.concat([jan_orders, feb_orders], ignore_index=True)
+
+# Horizontal combine (axis=1)
+combined = pd.concat([orders, customers], axis=1)
+```
+
+## Handling Duplicates After Joins
+
+Joins can produce unexpected row duplication when keys are not unique. Always validate.
+
+```python
+# Check for duplicates after merge
+merged = pd.merge(orders, customers, on="customer_id")
+print(f"Rows before: {len(orders)}, Rows after: {len(merged)}")
+
+# Validate merge behavior
+merged = pd.merge(orders, customers, on="customer_id", validate="many_to_one")
+```
+
+> **Interview Tip**: A common data engineering question is "How do you handle a many-to-many join that causes row explosion?" The answer: deduplicate one side before joining, or use `validate` to catch it early.

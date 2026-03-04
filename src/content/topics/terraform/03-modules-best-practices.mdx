@@ -1,0 +1,94 @@
+---
+title: "Terraform Modules & Best Practices"
+description: "Organize infrastructure with reusable modules and follow production best practices."
+order: 3
+---
+
+Modules are Terraform's way of organizing and reusing infrastructure code. Think of them as functions for infrastructure.
+
+## Module Structure
+
+```
+infrastructure/
+├── main.tf
+├── variables.tf
+├── outputs.tf
+├── environments/
+│   ├── dev.tfvars
+│   ├── staging.tfvars
+│   └── prod.tfvars
+└── modules/
+    ├── data-lake/
+    │   ├── main.tf
+    │   ├── variables.tf
+    │   └── outputs.tf
+    ├── glue-pipeline/
+    │   ├── main.tf
+    │   ├── variables.tf
+    │   └── outputs.tf
+    └── redshift/
+        ├── main.tf
+        ├── variables.tf
+        └── outputs.tf
+```
+
+## Creating a Module
+
+```hcl
+# modules/data-lake/variables.tf
+variable "bucket_name" { type = string }
+variable "environment" { type = string }
+variable "enable_versioning" {
+  type    = bool
+  default = true
+}
+
+# modules/data-lake/main.tf
+resource "aws_s3_bucket" "bucket" {
+  bucket = var.bucket_name
+  tags   = { Environment = var.environment }
+}
+
+resource "aws_s3_bucket_versioning" "versioning" {
+  count  = var.enable_versioning ? 1 : 0
+  bucket = aws_s3_bucket.bucket.id
+  versioning_configuration { status = "Enabled" }
+}
+
+# modules/data-lake/outputs.tf
+output "bucket_arn" { value = aws_s3_bucket.bucket.arn }
+output "bucket_name" { value = aws_s3_bucket.bucket.bucket }
+```
+
+## Using the Module
+
+```hcl
+# main.tf
+module "raw_lake" {
+  source      = "./modules/data-lake"
+  bucket_name = "company-raw-${var.environment}"
+  environment = var.environment
+}
+
+module "curated_lake" {
+  source      = "./modules/data-lake"
+  bucket_name = "company-curated-${var.environment}"
+  environment = var.environment
+}
+
+# Reference module outputs
+output "raw_bucket_arn" {
+  value = module.raw_lake.bucket_arn
+}
+```
+
+## Best Practices
+
+- **Use remote state** with locking (S3 + DynamoDB)
+- **Pin provider versions** to avoid breaking changes
+- **Use `terraform plan`** before every `apply`
+- **Tag everything** with environment, team, and cost center
+- **Never store secrets** in Terraform files — use AWS Secrets Manager or Vault
+- **Run `terraform fmt`** to keep code consistently formatted
+
+> **Team Workflow**: Use Terraform Cloud or Atlantis for PR-based infrastructure changes. Every change goes through code review, just like application code.

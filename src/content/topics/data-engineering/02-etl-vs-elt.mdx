@@ -1,0 +1,19 @@
+---
+title: "ETL vs ELT Explained"
+description: "Understand the fundamental difference between ETL and ELT architectures."
+order: 2
+---
+
+There are two primary paradigms for moving data into a central repository: **ETL** (Extract, Transform, Load) and **ELT** (Extract, Load, Transform).
+
+## ETL
+Traditionally, compute and storage were tightly coupled and expensive.
+1. **Extract**: Pull data from sources.
+2. **Transform**: Process data in a dedicated staging server (e.g., Informatica, Python server).
+3. **Load**: Push the clean data into the Data Warehouse.
+
+## ELT
+With modern cloud data warehouses separating compute from storage (Snowflake, BigQuery), ELT became dominant.
+1. **Extract**: Pull data from sources (using Fivetran, Airbyte).
+2. **Load**: Dump raw data straight into the Data Warehouse.
+3. **Transform**: Use SQL (dbt) inside the warehouse to transform the data at scale.

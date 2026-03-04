@@ -1,0 +1,102 @@
+---
+title: "LLMs for Data Quality & Enrichment"
+description: "Use LLMs to clean, validate, classify, and enrich unstructured data at scale."
+order: 5
+---
+
+LLMs excel at tasks that are difficult to solve with traditional rule-based approaches — parsing messy text, classifying categories, and extracting structured data from unstructured sources.
+
+## Text Classification
+
+```python
+from openai import OpenAI
+
+client = OpenAI()
+
+def classify_support_ticket(text: str) -> dict:
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{
+            "role": "user",
+            "content": f"""Classify this support ticket. Return JSON only.
+            Format: {{"category": "...", "priority": "low|medium|high", "sentiment": "positive|neutral|negative"}}
+            
+            Ticket: {text}"""
+        }],
+        temperature=0,
+        response_format={"type": "json_object"}
+    )
+    return json.loads(response.choices[0].message.content)
+
+result = classify_support_ticket("My data pipeline has been failing for 3 days and nobody is responding!")
+# {"category": "pipeline_failure", "priority": "high", "sentiment": "negative"}
+```
+
+## Entity Extraction
+
+```python
+def extract_entities(text: str) -> dict:
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{
+            "role": "user",
+            "content": f"""Extract all entities from this text. Return JSON only.
+            Format: {{"people": [], "organizations": [], "locations": [], "dates": [], "monetary_values": []}}
+            
+            Text: {text}"""
+        }],
+        temperature=0,
+        response_format={"type": "json_object"}
+    )
+    return json.loads(response.choices[0].message.content)
+```
+
+## Address Standardization
+
+```python
+addresses = [
+    "123 Main St., Apt 4B, New York NY 10001",
+    "456 oak avenue, suite 100, san francisco california",
+    "789 ELM BLVD #200 CHICAGO IL"
+]
+
+def standardize_address(raw: str) -> dict:
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{
+            "role": "user",
+            "content": f"""Standardize this address. Return JSON only.
+            Format: {{"street": "", "unit": "", "city": "", "state": "", "zip": ""}}
+            Address: {raw}"""
+        }],
+        temperature=0,
+        response_format={"type": "json_object"}
+    )
+    return json.loads(response.choices[0].message.content)
+```
+
+## Batch Processing Pattern
+
+For cost efficiency and rate limits, batch multiple records into single API calls.
+
+```python
+def batch_classify(records: list[str], batch_size: int = 10) -> list[dict]:
+    results = []
+    for i in range(0, len(records), batch_size):
+        batch = records[i:i + batch_size]
+        batch_text = "\n".join([f"{j+1}. {r}" for j, r in enumerate(batch)])
+        
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[{
+                "role": "user",
+                "content": f"Classify each record. Return a JSON array.\n\n{batch_text}"
+            }],
+            temperature=0,
+            response_format={"type": "json_object"}
+        )
+        results.extend(json.loads(response.choices[0].message.content)["results"])
+    return results
+```
+
+> **Cost Management**: Use smaller models (gpt-4o-mini, Claude Haiku) for bulk data processing and reserve larger models for complex reasoning tasks. A classification task on 1M records can cost under $50 with the right model choice.

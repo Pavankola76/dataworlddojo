@@ -1,0 +1,35 @@
+---
+title: "Advanced JOINs"
+description: "Go beyond INNER JOIN to understand CROSS, SELF, and Anti-Joins."
+order: 2
+---
+
+While `INNER` and `LEFT` joins are common, advanced analytical queries require more complex joins.
+
+## CROSS JOIN
+Returns the Cartesian product of rows from the tables in the join.
+```sql
+-- Every combination of product and color
+SELECT p.name, c.color_name 
+FROM products p
+CROSS JOIN colors c;
+```
+
+## SELF JOIN
+Joining a table to itself. Useful for hierarchical data.
+```sql
+-- Find managers for each employee
+SELECT e1.name AS Employee, e2.name AS Manager
+FROM employees e1
+LEFT JOIN employees e2 ON e1.manager_id = e2.id;
+```
+
+## Anti-Join
+Finding rows in one table that do *not* have a match in another table. Usually done with `NOT EXISTS` or a `LEFT JOIN` where the right table ID is `NULL`.
+```sql
+-- Customers without any orders
+SELECT c.id, c.name
+FROM customers c
+LEFT JOIN orders o ON c.id = o.customer_id
+WHERE o.id IS NULL;
+```

@@ -1,0 +1,78 @@
+---
+title: "Performance Optimization & Memory Management"
+description: "Techniques to speed up Pandas operations and reduce memory footprint for large datasets."
+order: 7
+---
+
+When your DataFrames grow beyond a few million rows, default Pandas patterns become painfully slow. Here is how to optimize.
+
+## Memory Optimization
+
+```python
+import pandas as pd
+
+df = pd.read_csv("large_dataset.csv")
+
+# Check memory usage
+print(df.info(memory_usage="deep"))
+
+# Downcast numeric columns
+for col in df.select_dtypes(include=["int64"]).columns:
+    df[col] = pd.to_numeric(df[col], downcast="integer")
+
+for col in df.select_dtypes(include=["float64"]).columns:
+    df[col] = pd.to_numeric(df[col], downcast="float")
+
+# Convert low-cardinality strings to category
+for col in df.select_dtypes(include=["object"]).columns:
+    if df[col].nunique() / len(df) < 0.05:  # less than 5% unique
+        df[col] = df[col].astype("category")
+```
+
+## Chunked Reading
+
+For files too large to fit in memory, process them in chunks.
+
+```python
+chunks = pd.read_csv("huge_file.csv", chunksize=100_000)
+
+results = []
+for chunk in chunks:
+    filtered = chunk[chunk["status"] == "active"]
+    results.append(filtered)
+
+final_df = pd.concat(results, ignore_index=True)
+```
+
+## Vectorization Over Apply
+
+```python
+import numpy as np
+
+# SLOW: row-by-row apply
+df["tier"] = df["amount"].apply(lambda x: "high" if x > 1000 else "low")
+
+# FAST: vectorized with np.where
+df["tier"] = np.where(df["amount"] > 1000, "high", "low")
+
+# FAST: vectorized with np.select for multiple conditions
+conditions = [
+    df["amount"] > 1000,
+    df["amount"] > 500,
+    df["amount"] > 0
+]
+choices = ["high", "medium", "low"]
+df["tier"] = np.select(conditions, choices, default="unknown")
+```
+
+## Use Parquet Over CSV
+
+```python
+# CSV: slow, large, no type preservation
+df.to_csv("output.csv", index=False)          # ~500 MB
+
+# Parquet: fast, compressed, preserves types
+df.to_parquet("output.parquet", index=False)   # ~80 MB
+```
+
+> **Rule of Thumb**: If your DataFrame exceeds 5-10 million rows, consider moving to PySpark or Polars. Pandas is single-threaded and memory-bound — it was not designed for distributed workloads.

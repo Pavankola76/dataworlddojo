@@ -1,0 +1,93 @@
+---
+title: "Testing & Documentation in dbt"
+description: "Ensure data quality with schema tests, custom tests, and auto-generated documentation."
+order: 4
+---
+
+dbt makes data testing a first-class citizen. Tests run as SQL queries that should return zero rows if the data is correct.
+
+## Schema Tests (YAML)
+
+```yaml
+# models/staging/_schema.yml
+version: 2
+
+models:
+  - name: stg_orders
+    description: "Cleaned orders from the raw source"
+    columns:
+      - name: order_id
+        description: "Primary key"
+        tests:
+          - unique
+          - not_null
+
+      - name: customer_id
+        description: "FK to stg_customers"
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_customers')
+              field: customer_id
+
+      - name: amount
+        description: "Order amount in USD"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 1000000
+
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pending', 'shipped', 'delivered', 'returned']
+```
+
+## Custom Data Tests
+
+```sql
+-- tests/assert_orders_not_negative.sql
+SELECT order_id, amount
+FROM {{ ref('fct_orders') }}
+WHERE amount < 0
+```
+
+If this query returns any rows, the test fails.
+
+## Singular Tests with Severity
+
+```sql
+-- tests/assert_daily_row_count.sql
+{{ config(severity='warn') }}
+
+SELECT order_date, COUNT(*) AS row_count
+FROM {{ ref('fct_orders') }}
+GROUP BY order_date
+HAVING COUNT(*) < 10  -- expect at least 10 orders per day
+```
+
+## Documentation
+
+```yaml
+# models/marts/_schema.yml
+models:
+  - name: fct_orders
+    description: |
+      Fact table containing all completed orders. Updated incrementally.
+      **Grain**: One row per order.
+      **Source**: raw.orders → stg_orders → fct_orders
+    columns:
+      - name: order_id
+        description: "Unique order identifier"
+      - name: revenue
+        description: "Net revenue after discounts, in USD"
+```
+
+```bash
+# Generate and view docs
+dbt docs generate
+dbt docs serve  # opens interactive lineage graph in browser
+```
+
+> **CI/CD Pattern**: Run `dbt build` (which runs models + tests) in your CI pipeline on every PR. If tests fail, the PR is blocked. This catches data quality issues before they reach production.

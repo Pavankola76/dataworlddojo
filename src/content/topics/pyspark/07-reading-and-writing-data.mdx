@@ -1,0 +1,44 @@
+---
+title: "Reading & Writing Big Data"
+description: "Formats matter. Parquet, Delta Lake, and file partitioning."
+order: 7
+---
+
+How you store data dictates how fast Spark can read it. CSVs and JSONs are terrible formats for big data. 
+
+## Columnar Formats (Parquet)
+
+Spark is heavily optimized for **Columnar formats** like Apache Parquet. 
+
+In a row-based format (CSV), to sum the `salary` column, Spark must read every single row in the file. In a columnar format, the `salary` values are stored sequentially on disk. Spark reads only the `salary` block, ignoring everything else.
+
+```python
+# Reading Parquet
+df = spark.read.parquet("s3://bucket/data.parquet")
+
+# Writing Parquet
+df.write.mode("overwrite").parquet("s3://bucket/output/")
+```
+
+## Partitioning
+
+If you query your data by `date` frequently, you should partition your output data by `date`. Spark creates physically separate folders for each date.
+
+```python
+# Writes data into folders like year=2023/month=10/
+df.write.partitionBy("year", "month").parquet(...)
+```
+
+When you query this partitioned data (`WHERE year=2023 AND month=10`), Spark employs **Partition Discovery** and only reads the relevant folders, ignoring terabytes of irrelevant data.
+
+## Delta Lake
+
+Delta Lake brings ACID transactions to data lakes. It uses Parquet files under the hood but adds a transaction log. This allows for:
+- Time Travel (querying older versions of data)
+- Updates, Merges, and Deletes (UPSERTS)
+- Safe concurrent reading and writing
+
+```python
+# Writing to Delta
+df.write.format("delta").save("/path/to/delta/table")
+```

@@ -1,0 +1,92 @@
+---
+title: "RAG — Retrieval-Augmented Generation"
+description: "Build systems that ground LLM responses in your own data using vector databases and embeddings."
+order: 3
+---
+
+RAG is the most important LLM pattern for enterprise applications. Instead of relying solely on the model's training data, RAG retrieves relevant documents from your own data and provides them as context.
+
+## How RAG Works
+
+```
+User Query → Embed Query → Search Vector DB → Retrieve Top-K Documents
+→ Augment Prompt with Documents → LLM Generates Answer
+```
+
+## Step 1: Generate Embeddings
+
+Embeddings convert text into numerical vectors that capture semantic meaning.
+
+```python
+from openai import OpenAI
+
+client = OpenAI()
+
+def get_embedding(text: str) -> list[float]:
+    response = client.embeddings.create(
+        model="text-embedding-3-small",
+        input=text
+    )
+    return response.data[0].embedding
+
+# Embed your documents
+docs = [
+    "PySpark uses lazy evaluation for transformations",
+    "Airflow DAGs define task dependencies",
+    "Delta Lake provides ACID transactions on data lakes"
+]
+
+embeddings = [get_embedding(doc) for doc in docs]
+```
+
+## Step 2: Store in a Vector Database
+
+```python
+import chromadb
+
+client = chromadb.Client()
+collection = client.create_collection("data_engineering_docs")
+
+collection.add(
+    documents=docs,
+    embeddings=embeddings,
+    ids=["doc1", "doc2", "doc3"]
+)
+```
+
+## Step 3: Query and Retrieve
+
+```python
+query = "How does Spark handle transformations?"
+query_embedding = get_embedding(query)
+
+results = collection.query(
+    query_embeddings=[query_embedding],
+    n_results=2
+)
+
+retrieved_docs = results["documents"][0]
+```
+
+## Step 4: Generate with Context
+
+```python
+context = "\n".join(retrieved_docs)
+
+response = client.chat.completions.create(
+    model="gpt-4o",
+    messages=[
+        {"role": "system", "content": f"Answer based on this context:\n{context}"},
+        {"role": "user", "content": query}
+    ]
+)
+```
+
+## Chunking Strategies
+
+Large documents must be split into chunks before embedding. Common strategies:
+- **Fixed-size chunks**: Split every N tokens (simple but can break mid-sentence)
+- **Semantic chunking**: Split at paragraph or section boundaries
+- **Overlapping chunks**: Include overlap between chunks to preserve context
+
+> **Data Engineering Role**: Building RAG systems requires data pipelines — ingesting documents, chunking, embedding, storing in vector databases, and keeping them updated. This is a natural extension of traditional ETL.

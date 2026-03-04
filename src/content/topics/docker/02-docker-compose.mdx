@@ -1,0 +1,106 @@
+---
+title: "Docker Compose — Multi-Container Environments"
+description: "Define and run multi-container data stacks with Docker Compose."
+order: 2
+---
+
+Docker Compose lets you define and run multi-container applications. For data engineering, this means running your entire local data stack — databases, message queues, and pipeline services — with a single command.
+
+## Docker Compose for a Data Stack
+
+```yaml
+# docker-compose.yml
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: analytics
+      POSTGRES_USER: dataeng
+      POSTGRES_PASSWORD: secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  airflow:
+    image: apache/airflow:2.8.1
+    environment:
+      AIRFLOW__CORE__SQL_ALCHEMY_CONN: postgresql+psycopg2://dataeng:secret@postgres:5432/analytics
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./dags:/opt/airflow/dags
+    depends_on:
+      - postgres
+
+  etl-pipeline:
+    build: ./etl
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: analytics
+    depends_on:
+      - postgres
+
+volumes:
+  postgres_data:
+```
+
+## Running the Stack
+
+```bash
+# Start all services
+docker compose up -d
+
+# View logs
+docker compose logs -f airflow
+
+# Run a one-off command
+docker compose exec postgres psql -U dataeng -d analytics
+
+# Stop everything
+docker compose down
+
+# Stop and remove all data (volumes)
+docker compose down -v
+```
+
+## Networking
+
+Compose creates a shared network automatically. Services reference each other by name.
+
+```python
+# Inside the etl-pipeline container, connect to postgres by service name
+import psycopg2
+conn = psycopg2.connect(host="postgres", port=5432, dbname="analytics")
+```
+
+## Health Checks
+
+```yaml
+services:
+  postgres:
+    image: postgres:16
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dataeng"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  etl-pipeline:
+    build: ./etl
+    depends_on:
+      postgres:
+        condition: service_healthy
+```
+
+> **Local Development Pattern**: Use Docker Compose to mirror your production infrastructure locally. This lets you develop and test pipelines against real databases and message queues without cloud costs.

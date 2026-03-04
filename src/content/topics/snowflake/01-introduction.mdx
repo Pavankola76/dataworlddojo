@@ -1,0 +1,50 @@
+---
+title: "Introduction to Data Warehousing & Snowflake"
+description: "Understand data warehousing concepts and Snowflake's unique multi-cluster shared data architecture."
+order: 1
+---
+
+A data warehouse is a centralized repository of structured data optimized for analytical queries. Snowflake is the most popular cloud-native data warehouse, known for separating storage and compute.
+
+## Data Warehouse vs Data Lake
+
+**Data Warehouse**: Structured data, enforced schemas, optimized for SQL analytics (Snowflake, Redshift, BigQuery)
+
+**Data Lake**: Raw data in any format, schema-on-read, optimized for flexibility (S3, ADLS, GCS)
+
+**Lakehouse**: Combines both — open formats (Parquet/Iceberg) with warehouse-like performance (Databricks, Snowflake Iceberg Tables)
+
+## Snowflake Architecture
+
+Snowflake has three independent layers:
+
+**Cloud Services Layer**: Authentication, query parsing, optimization, metadata management.
+
+**Compute Layer (Virtual Warehouses)**: Independent compute clusters that can scale up/down and auto-suspend. Multiple warehouses can access the same data simultaneously.
+
+**Storage Layer**: All data stored in a proprietary columnar format in the cloud provider's object storage (S3, Azure Blob, GCS).
+
+```
+Users/BI Tools → Cloud Services → Virtual Warehouse (XS/S/M/L/XL)
+                                          ↕
+                              Centralized Storage (S3/Azure/GCS)
+```
+
+## Key Snowflake Features
+
+```sql
+-- Time Travel: query data as it existed in the past
+SELECT * FROM orders AT(OFFSET => -60*60);  -- 1 hour ago
+SELECT * FROM orders BEFORE(STATEMENT => 'query-id');
+
+-- Zero-Copy Cloning: instant clone without copying data
+CREATE TABLE orders_staging CLONE orders;
+
+-- Auto-scaling: warehouse scales automatically
+ALTER WAREHOUSE analytics_wh SET
+    MIN_CLUSTER_COUNT = 1
+    MAX_CLUSTER_COUNT = 4
+    SCALING_POLICY = 'STANDARD';
+```
+
+> **Why Snowflake?** Near-zero administration, instant elasticity, separation of storage and compute (you only pay for compute when queries are running), and built-in data sharing capabilities.

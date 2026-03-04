@@ -1,0 +1,45 @@
+[
+  {
+    "id": "py-1",
+    "title": "Flatten a Nested Dictionary",
+    "difficulty": "Easy",
+    "topic": "Python",
+    "description": "Write a function `flatten_dict(d)` that takes a nested dictionary and returns a flat dictionary where keys are concatenated with dots.",
+    "starterCode": "def flatten_dict(d, parent_key='', sep='.'):\n    # Your code here\n    pass\n\n# Test your function\nprint(flatten_dict({'a': 1, 'b': {'c': 2, 'd': {'e': 3}}}))",
+    "solution": "def flatten_dict(d, parent_key='', sep='.'):\n    items = []\n    for k, v in d.items():\n        new_key = f'{parent_key}{sep}{k}' if parent_key else k\n        if isinstance(v, dict):\n            items.extend(flatten_dict(v, new_key, sep=sep).items())\n        else:\n            items.append((new_key, v))\n    return dict(items)",
+    "hints": [
+      "Try using a recursive approach.",
+      "Iterate over `.items()` and check if the value is an instance of `dict`.",
+      "Pass the accumulated key string down in your recursive calls."
+    ],
+    "testCases": "assert flatten_dict({'a': 1, 'b': {'c': 2}}) == {'a': 1, 'b.c': 2}"
+  },
+  {
+    "id": "py-2",
+    "title": "Simple ETL Pipeline",
+    "difficulty": "Medium",
+    "topic": "Python",
+    "description": "Implement an ETL pipeline that takes a list of dictionary records, filters out records missing an 'email', and upper cases the 'name'.",
+    "starterCode": "def run_etl(data):\n    # Your code here\n    pass\n\n# Test data\nraw_data = [{'name': 'alice', 'email': 'a@a.com'}, {'name': 'bob'}]\nprint(run_etl(raw_data))",
+    "solution": "def run_etl(data):\n    valid = [r for r in data if 'email' in r]\n    for r in valid:\n        r['name'] = r['name'].upper()\n    return valid",
+    "hints": [
+      "Use a list comprehension to filter records.",
+      "Iterate through the filtered records to modify the name string."
+    ],
+    "testCases": "assert run_etl([{'name': 'alice', 'email': 'a@a.com'}, {'name': 'bob'}]) == [{'name': 'ALICE', 'email': 'a@a.com'}]"
+  },
+  {
+    "id": "sql-1",
+    "title": "Second Highest Salary",
+    "difficulty": "Easy",
+    "topic": "SQL",
+    "description": "Write a SQL query to find the second highest salary from the Employee table. (Using SQLite syntax)",
+    "starterCode": "-- Assume table Employee(Id INT, Salary INT)\n-- Write your query below:\nSELECT ...",
+    "solution": "SELECT MAX(Salary) AS SecondHighestSalary FROM Employee WHERE Salary < (SELECT MAX(Salary) FROM Employee);",
+    "hints": [
+      "Find the maximum salary first.",
+      "Then find the maximum salary that is less than that maximum."
+    ],
+    "testCases": "SELECT 1"
+  }
+]

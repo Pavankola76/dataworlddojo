@@ -1,0 +1,78 @@
+---
+title: "Spark with Scala — DataFrames & Datasets"
+description: "Write Spark applications in Scala using the native DataFrame and Dataset APIs."
+order: 4
+---
+
+Scala gives you access to Spark's full type-safe Dataset API, which is not available in PySpark.
+
+## SparkSession in Scala
+
+```scala
+import org.apache.spark.sql.SparkSession
+
+val spark = SparkSession.builder()
+  .appName("ScalaSpark")
+  .master("local[*]")
+  .getOrCreate()
+
+import spark.implicits._
+```
+
+## Creating DataFrames
+
+```scala
+// From a sequence of tuples
+val df = Seq(
+  ("Alice", "Engineering", 120000),
+  ("Bob", "Marketing", 95000),
+  ("Charlie", "Engineering", 115000)
+).toDF("name", "department", "salary")
+
+df.show()
+df.printSchema()
+```
+
+## Type-Safe Datasets
+
+Datasets combine the benefits of DataFrames (optimized execution) with compile-time type safety.
+
+```scala
+case class Employee(name: String, department: String, salary: Int)
+
+val ds: Dataset[Employee] = Seq(
+  Employee("Alice", "Engineering", 120000),
+  Employee("Bob", "Marketing", 95000)
+).toDS()
+
+// Type-safe operations
+val highEarners = ds.filter(_.salary > 100000)
+val names = ds.map(_.name)
+```
+
+## DataFrame Operations
+
+```scala
+import org.apache.spark.sql.functions._
+
+// Select and filter
+df.select("name", "salary")
+  .filter(col("salary") > 100000)
+  .show()
+
+// GroupBy and aggregate
+df.groupBy("department")
+  .agg(
+    avg("salary").as("avg_salary"),
+    count("*").as("headcount")
+  )
+  .orderBy(desc("avg_salary"))
+  .show()
+
+// Window functions
+import org.apache.spark.sql.expressions.Window
+val w = Window.partitionBy("department").orderBy(desc("salary"))
+df.withColumn("rank", rank().over(w)).show()
+```
+
+> **Why Scala for Spark?** No Python-JVM serialization overhead, access to the full Dataset API with compile-time type checking, and better performance for UDFs since they run natively on the JVM.

@@ -1,0 +1,28 @@
+---
+title: "Window Functions"
+description: "Using window functions for complex analytics."
+order: 3
+---
+
+Window functions perform calculations across a set of table rows that are somehow related to the current row.
+
+## ROW_NUMBER(), RANK(), DENSE_RANK()
+```sql
+SELECT 
+  name, 
+  department, 
+  salary,
+  RANK() OVER (PARTITION BY department ORDER BY salary DESC) as rank
+FROM employees;
+```
+
+## LEAD() and LAG()
+Access data from a subsequent or previous row in the same result set without the use of a self-join.
+```sql
+SELECT 
+  month, 
+  revenue,
+  LAG(revenue, 1) OVER (ORDER BY month) as prev_month_revenue,
+  revenue - LAG(revenue, 1) OVER (ORDER BY month) as growth
+FROM monthly_sales;
+```

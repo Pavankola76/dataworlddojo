@@ -1,0 +1,95 @@
+---
+title: "Producers & Consumers"
+description: "Write Kafka producers and consumers in Python using the confluent-kafka library."
+order: 2
+---
+
+Producers send data into Kafka topics. Consumers read data from topics. Understanding both is fundamental to building streaming pipelines.
+
+## Producing Messages
+
+```python
+from confluent_kafka import Producer
+
+config = {
+    "bootstrap.servers": "localhost:9092",
+    "client.id": "order-producer"
+}
+
+producer = Producer(config)
+
+def delivery_callback(err, msg):
+    if err:
+        print(f"Delivery failed: {err}")
+    else:
+        print(f"Delivered to {msg.topic()}[{msg.partition()}] @ offset {msg.offset()}")
+
+# Produce messages
+import json
+
+order = {"order_id": 1001, "customer": "Alice", "amount": 250.00}
+producer.produce(
+    topic="orders",
+    key=str(order["order_id"]),
+    value=json.dumps(order),
+    callback=delivery_callback
+)
+
+producer.flush()  # Wait for all messages to be delivered
+```
+
+## Consuming Messages
+
+```python
+from confluent_kafka import Consumer
+
+config = {
+    "bootstrap.servers": "localhost:9092",
+    "group.id": "order-processor",
+    "auto.offset.reset": "earliest"  # start from beginning
+}
+
+consumer = Consumer(config)
+consumer.subscribe(["orders"])
+
+try:
+    while True:
+        msg = consumer.poll(timeout=1.0)
+        if msg is None:
+            continue
+        if msg.error():
+            print(f"Error: {msg.error()}")
+            continue
+
+        order = json.loads(msg.value().decode("utf-8"))
+        print(f"Received order: {order['order_id']} - ${order['amount']}")
+finally:
+    consumer.close()
+```
+
+## Partitioning Strategy
+
+The message key determines which partition receives the message. Messages with the same key always go to the same partition, ensuring ordering per key.
+
+```python
+# All orders for the same customer go to the same partition
+producer.produce(
+    topic="orders",
+    key="customer_101",    # partition key
+    value=json.dumps(order)
+)
+```
+
+## Consumer Groups
+
+When multiple consumers share a `group.id`, Kafka distributes partitions among them for parallel processing.
+
+```
+Topic "orders" (3 partitions)
+Consumer Group "order-processors":
+  Consumer A → Partition 0
+  Consumer B → Partition 1
+  Consumer C → Partition 2
+```
+
+> **Key Rule**: The maximum parallelism of a consumer group equals the number of partitions. If you have 3 partitions and 5 consumers, 2 consumers will be idle.

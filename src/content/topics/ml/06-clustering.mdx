@@ -1,0 +1,71 @@
+---
+title: "Clustering & Unsupervised Learning"
+description: "Discover hidden patterns in data with K-Means, DBSCAN, and dimensionality reduction."
+order: 6
+---
+
+Unsupervised learning finds structure in unlabeled data. Common use cases include customer segmentation, anomaly detection, and data exploration.
+
+## K-Means Clustering
+
+```python
+from sklearn.cluster import KMeans
+from sklearn.preprocessing import StandardScaler
+
+# Always scale before clustering
+scaler = StandardScaler()
+X_scaled = scaler.fit_transform(df[["recency", "frequency", "monetary"]])
+
+kmeans = KMeans(n_clusters=4, random_state=42, n_init=10)
+df["cluster"] = kmeans.fit_predict(X_scaled)
+
+# Inspect cluster centers
+centers = pd.DataFrame(
+    scaler.inverse_transform(kmeans.cluster_centers_),
+    columns=["recency", "frequency", "monetary"]
+)
+print(centers)
+```
+
+## Choosing K — The Elbow Method
+
+```python
+inertias = []
+K_range = range(2, 11)
+
+for k in K_range:
+    km = KMeans(n_clusters=k, random_state=42, n_init=10)
+    km.fit(X_scaled)
+    inertias.append(km.inertia_)
+
+# Plot inertia vs K — look for the "elbow"
+```
+
+## DBSCAN — Density-Based Clustering
+
+Unlike K-Means, DBSCAN does not require specifying the number of clusters and can find arbitrarily shaped clusters.
+
+```python
+from sklearn.cluster import DBSCAN
+
+dbscan = DBSCAN(eps=0.5, min_samples=5)
+df["cluster"] = dbscan.fit_predict(X_scaled)
+
+# Points labeled -1 are outliers/noise
+n_clusters = len(set(df["cluster"])) - (1 if -1 in df["cluster"].values else 0)
+n_noise = (df["cluster"] == -1).sum()
+print(f"Clusters: {n_clusters}, Noise points: {n_noise}")
+```
+
+## PCA — Dimensionality Reduction
+
+```python
+from sklearn.decomposition import PCA
+
+pca = PCA(n_components=2)
+X_2d = pca.fit_transform(X_scaled)
+
+print(f"Variance explained: {pca.explained_variance_ratio_.sum():.2%}")
+```
+
+> **Data Engineering Application**: Clustering is widely used in data quality pipelines to detect outlier records, segment users for targeted data processing, and reduce dimensionality before feeding data into downstream models.

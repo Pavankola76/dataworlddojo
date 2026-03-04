@@ -1,0 +1,68 @@
+---
+title: "Snowflake Streams & Tasks — CDC and Automation"
+description: "Automate data pipelines inside Snowflake using Streams for change tracking and Tasks for scheduling."
+order: 3
+---
+
+Snowflake Streams and Tasks let you build lightweight ETL pipelines entirely within Snowflake, without external orchestration.
+
+## Streams — Change Data Capture
+
+A Stream tracks row-level changes (inserts, updates, deletes) on a table.
+
+```sql
+-- Create a stream on the raw orders table
+CREATE STREAM orders_stream ON TABLE staging.raw_orders;
+
+-- Insert new data
+INSERT INTO staging.raw_orders VALUES (1001, 'Alice', 250, CURRENT_DATE);
+INSERT INTO staging.raw_orders VALUES (1002, 'Bob', 180, CURRENT_DATE);
+
+-- Query the stream to see what changed
+SELECT * FROM orders_stream;
+-- Returns new rows with METADATA$ACTION = 'INSERT'
+```
+
+## Tasks — Scheduled Execution
+
+Tasks run SQL on a schedule or when a stream has data.
+
+```sql
+CREATE TASK process_new_orders
+    WAREHOUSE = etl_wh
+    SCHEDULE = '5 MINUTE'
+    WHEN SYSTEM$STREAM_HAS_DATA('orders_stream')
+AS
+    INSERT INTO curated.orders
+    SELECT order_id, customer_name, amount, order_date, CURRENT_TIMESTAMP() AS loaded_at
+    FROM orders_stream
+    WHERE METADATA$ACTION = 'INSERT';
+
+-- Enable the task
+ALTER TASK process_new_orders RESUME;
+```
+
+## Task Trees (DAGs in Snowflake)
+
+```sql
+CREATE TASK root_task
+    WAREHOUSE = etl_wh
+    SCHEDULE = 'USING CRON 0 6 * * * America/New_York'
+AS SELECT 1;
+
+CREATE TASK transform_orders
+    WAREHOUSE = etl_wh
+    AFTER root_task
+AS INSERT INTO curated.orders SELECT * FROM orders_stream;
+
+CREATE TASK update_metrics
+    WAREHOUSE = etl_wh
+    AFTER transform_orders
+AS CALL update_dashboard_metrics();
+
+ALTER TASK update_metrics RESUME;
+ALTER TASK transform_orders RESUME;
+ALTER TASK root_task RESUME;
+```
+
+> **Streams + Tasks vs Airflow**: Use Streams/Tasks for simple, Snowflake-internal ETL. Use Airflow when your pipeline spans multiple systems (S3, APIs, Spark, Snowflake).

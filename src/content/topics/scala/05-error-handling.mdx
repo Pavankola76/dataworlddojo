@@ -1,0 +1,76 @@
+---
+title: "Error Handling & Concurrency in Scala"
+description: "Handle errors gracefully with Try/Either and understand Scala's concurrency model."
+order: 5
+---
+
+Robust error handling is critical in production data pipelines where malformed data and network failures are common.
+
+## Try, Success, and Failure
+
+```scala
+import scala.util.{Try, Success, Failure}
+
+def parseAge(input: String): Try[Int] = Try(input.trim.toInt)
+
+parseAge("28") match {
+  case Success(age) => println(s"Age: $age")
+  case Failure(ex)  => println(s"Parse error: ${ex.getMessage}")
+}
+
+// Chain operations safely
+val result = parseAge("28")
+  .map(_ + 1)
+  .getOrElse(0)
+```
+
+## Either for Business Logic Errors
+
+```scala
+def validateSalary(salary: Int): Either[String, Int] = {
+  if (salary < 0) Left("Salary cannot be negative")
+  else if (salary > 10000000) Left("Salary exceeds maximum")
+  else Right(salary)
+}
+
+validateSalary(120000) match {
+  case Right(s)  => println(s"Valid salary: $s")
+  case Left(err) => println(s"Validation error: $err")
+}
+```
+
+## Futures for Async Operations
+
+```scala
+import scala.concurrent.{Future, Await}
+import scala.concurrent.ExecutionContext.Implicits.global
+import scala.concurrent.duration._
+
+// Parallel API calls
+val usersFuture = Future { fetchUsers() }
+val ordersFuture = Future { fetchOrders() }
+
+// Combine results
+val combined = for {
+  users <- usersFuture
+  orders <- ordersFuture
+} yield (users, orders)
+
+val result = Await.result(combined, 30.seconds)
+```
+
+## Resource Management
+
+```scala
+import scala.util.Using
+import java.io.{BufferedReader, FileReader}
+
+// Automatically closes the resource
+val lines = Using(new BufferedReader(new FileReader("data.csv"))) { reader =>
+  Iterator.continually(reader.readLine())
+    .takeWhile(_ != null)
+    .toList
+}
+```
+
+> **Pipeline Pattern**: In Spark ETL jobs, wrap file reads and API calls in `Try` blocks to handle corrupt files gracefully. Log failures and continue processing rather than crashing the entire job.

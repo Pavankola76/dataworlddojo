@@ -1,0 +1,70 @@
+---
+title: "Time Series & Date Operations"
+description: "Work with datetime columns, resample time series, and compute rolling statistics."
+order: 6
+---
+
+Time series data is everywhere in data engineering — logs, transactions, sensor readings, and event streams all carry timestamps.
+
+## Datetime Basics
+
+```python
+import pandas as pd
+
+df = pd.DataFrame({
+    "event_time": ["2024-01-15 08:30:00", "2024-01-15 14:22:00",
+                   "2024-02-01 09:10:00", "2024-02-15 16:45:00"],
+    "user_id": [1, 2, 1, 3],
+    "action": ["login", "purchase", "login", "signup"]
+})
+
+# Convert string to datetime
+df["event_time"] = pd.to_datetime(df["event_time"])
+
+# Extract components
+df["year"] = df["event_time"].dt.year
+df["month"] = df["event_time"].dt.month
+df["day_of_week"] = df["event_time"].dt.day_name()
+df["hour"] = df["event_time"].dt.hour
+```
+
+## Date Arithmetic
+
+```python
+# Time differences
+df["days_since_first"] = (df["event_time"] - df["event_time"].min()).dt.days
+
+# Add/subtract time
+df["next_day"] = df["event_time"] + pd.Timedelta(days=1)
+df["prev_week"] = df["event_time"] - pd.Timedelta(weeks=1)
+```
+
+## Resampling Time Series
+
+Resampling aggregates data into fixed time intervals — essential for dashboards and trend analysis.
+
+```python
+# Set datetime as index
+ts = df.set_index("event_time")
+
+# Resample to monthly counts
+monthly_counts = ts.resample("M")["user_id"].count()
+
+# Resample to weekly with multiple aggregations
+weekly = ts.resample("W").agg(
+    total_events=("action", "count"),
+    unique_users=("user_id", "nunique")
+)
+```
+
+## Rolling and Expanding Windows
+
+```python
+# 7-day rolling average
+df["rolling_7d"] = df.set_index("event_time")["user_id"].rolling("7D").count()
+
+# Cumulative sum
+df["cumulative_count"] = df.groupby("user_id").cumcount() + 1
+```
+
+> **Data Engineering Use Case**: Rolling averages are used in anomaly detection pipelines. If the current value deviates more than 2-3 standard deviations from the rolling mean, flag it as an anomaly.

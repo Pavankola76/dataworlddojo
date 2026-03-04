@@ -1,0 +1,78 @@
+---
+title: "Model Evaluation & Cross-Validation"
+description: "Properly evaluate ML models using cross-validation, confusion matrices, and learning curves."
+order: 5
+---
+
+A model that looks great on one train/test split might fail on another. Cross-validation gives you a reliable estimate of real-world performance.
+
+## K-Fold Cross-Validation
+
+```python
+from sklearn.model_selection import cross_val_score
+from sklearn.ensemble import RandomForestClassifier
+
+model = RandomForestClassifier(n_estimators=100, random_state=42)
+
+scores = cross_val_score(model, X, y, cv=5, scoring="accuracy")
+print(f"Mean Accuracy: {scores.mean():.3f} (+/- {scores.std():.3f})")
+```
+
+## Confusion Matrix
+
+```python
+from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay
+
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+
+cm = confusion_matrix(y_test, y_pred)
+# [[TN, FP], [FN, TP]]
+
+disp = ConfusionMatrixDisplay(cm, display_labels=["Not Fraud", "Fraud"])
+disp.plot()
+```
+
+## Handling Imbalanced Data
+
+In fraud detection, 99% of transactions are legitimate. A model that always predicts "not fraud" gets 99% accuracy but is useless.
+
+```python
+from sklearn.utils.class_weight import compute_class_weight
+import numpy as np
+
+# Option 1: Class weights
+weights = compute_class_weight("balanced", classes=np.unique(y_train), y=y_train)
+model = RandomForestClassifier(class_weight="balanced")
+
+# Option 2: SMOTE oversampling
+from imblearn.over_sampling import SMOTE
+smote = SMOTE(random_state=42)
+X_resampled, y_resampled = smote.fit_resample(X_train, y_train)
+```
+
+## Hyperparameter Tuning
+
+```python
+from sklearn.model_selection import GridSearchCV
+
+param_grid = {
+    "n_estimators": [100, 200, 300],
+    "max_depth": [5, 10, 15],
+    "min_samples_leaf": [1, 5, 10]
+}
+
+grid_search = GridSearchCV(
+    RandomForestClassifier(random_state=42),
+    param_grid,
+    cv=5,
+    scoring="f1",
+    n_jobs=-1
+)
+grid_search.fit(X_train, y_train)
+
+print(f"Best params: {grid_search.best_params_}")
+print(f"Best F1: {grid_search.best_score_:.3f}")
+```
+
+> **Production Tip**: Always use stratified cross-validation (`StratifiedKFold`) for classification tasks to ensure each fold has the same class distribution as the full dataset.

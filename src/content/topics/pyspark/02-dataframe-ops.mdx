@@ -1,0 +1,89 @@
+---
+title: "DataFrame Operations"
+description: "Master essential PySpark DataFrame transformations including select, filter, groupBy, and aggregations."
+order: 2
+---
+
+Once you have a `SparkSession` and a DataFrame, you'll spend most of your time transforming data. PySpark DataFrames are **immutable**, meaning each transformation creates a *new* DataFrame rather than modifying the existing one.
+
+## The Data
+
+Let's assume we have a DataFrame of website interactions:
+
+```python
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import col, sum, avg
+
+spark = SparkSession.builder.appName("DFOps").getOrCreate()
+
+data = [
+    ("user_1", "click", 12.5),
+    ("user_2", "purchase", 150.0),
+    ("user_1", "view", 0.0),
+    ("user_3", "purchase", 45.0),
+    ("user_2", "click", 5.0)
+]
+
+df = spark.createDataFrame(data, ["user_id", "action", "amount"])
+df.show()
+```
+
+## Select and Filter
+
+The fundamental operations to narrow down your dataset vertically (columns) and horizontally (rows).
+
+### Selecting Columns
+
+You can select columns using string names or the `col()` function (which allows for manipulation later).
+
+```python
+# Using string names
+df.select("user_id", "action").show()
+
+# Using col() function (Recommended)
+df.select(col("user_id"), col("action")).show()
+```
+
+### Filtering Data
+
+Filtering is done using `filter()` or its alias `where()`.
+
+```python
+# Find all purchase events
+purchases_df = df.filter(col("action") == "purchase")
+purchases_df.show()
+
+# Multiple conditions
+high_value_purchases = df.filter((col("action") == "purchase") & (col("amount") > 50))
+high_value_purchases.show()
+```
+
+## GroupBy and Aggregations
+
+To summarize data, we use the `.groupBy()` method followed by an aggregation function.
+
+```python
+# Calculate total amount spent by each user
+total_spent = df.groupBy("user_id").agg(sum("amount").alias("total_spent"))
+total_spent.show()
+
+# Count the number of each action type
+action_counts = df.groupBy("action").count()
+action_counts.show()
+```
+
+> **Tip**: Always use `.alias()` after an aggregation to give the resulting column a meaningful name, otherwise Spark will name it something messy like `sum(amount)`.
+
+## Adding and Renaming Columns
+
+To add a new column or modify an existing one, use `withColumn()`.
+
+```python
+from pyspark.sql.functions import lit, when
+
+# Add a boolean column for high spenders
+enriched_df = df.withColumn("is_high_value", when(col("amount") > 100, True).otherwise(False))
+enriched_df.show()
+```
+
+In the next lesson, we will explore **Window Functions**, which allow us to perform aggregations while maintaining the original row-level granularity.

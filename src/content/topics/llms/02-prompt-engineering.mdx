@@ -1,0 +1,79 @@
+---
+title: "Prompt Engineering Fundamentals"
+description: "Learn systematic techniques for writing effective prompts that produce reliable, structured outputs."
+order: 2
+---
+
+Prompt engineering is the skill of crafting inputs to LLMs that produce consistent, high-quality outputs. For data engineering use cases, reliability and structure matter more than creativity.
+
+## Basic Prompting Patterns
+
+### Direct Instruction
+```
+Extract all company names from the following text and return them as a JSON array.
+Text: "Apple and Microsoft announced a joint venture, while Google opted out."
+```
+
+### Few-Shot Prompting
+Provide examples to guide the model's output format.
+
+```
+Convert the following natural language to SQL.
+
+Example 1:
+Input: "How many orders were placed in January?"
+SQL: SELECT COUNT(*) FROM orders WHERE EXTRACT(MONTH FROM order_date) = 1;
+
+Example 2:
+Input: "What is the average salary by department?"
+SQL: SELECT department, AVG(salary) FROM employees GROUP BY department;
+
+Now convert:
+Input: "Find the top 3 products by total revenue"
+SQL:
+```
+
+### Chain of Thought
+Ask the model to reason step by step for complex problems.
+
+```
+Analyze this data pipeline failure step by step:
+1. What could cause a "Schema Mismatch" error?
+2. What should be checked first?
+3. What is the recommended fix?
+
+Error: Schema mismatch on column 'amount' — expected DOUBLE, got STRING
+```
+
+## Structured Output
+
+For data engineering, always request structured output formats.
+
+```python
+from openai import OpenAI
+
+client = OpenAI()
+
+response = client.chat.completions.create(
+    model="gpt-4o",
+    messages=[{
+        "role": "user",
+        "content": """Extract entities from this text and return valid JSON only.
+        Format: {"companies": [], "people": [], "amounts": []}
+        
+        Text: "Tim Cook announced Apple will invest $2B in AI research."
+        """
+    }],
+    temperature=0,
+    response_format={"type": "json_object"}
+)
+```
+
+## Prompt Anti-Patterns
+
+- **Vague instructions**: "Make it better" → Be specific about what "better" means
+- **No format specification**: Always specify the exact output format
+- **Missing context**: Provide table schemas, column descriptions, and constraints
+- **Too many tasks in one prompt**: Break complex tasks into sequential prompts
+
+> **Key Principle**: Treat prompts like code — version them, test them against edge cases, and iterate based on output quality.

@@ -1,0 +1,95 @@
+---
+title: "AWS Lambda & Step Functions for Data Pipelines"
+description: "Build serverless, event-driven data pipelines with Lambda and orchestrate them with Step Functions."
+order: 5
+---
+
+Serverless architectures eliminate infrastructure management. Lambda runs code in response to events, and Step Functions orchestrate multi-step workflows.
+
+## Lambda for Data Processing
+
+```python
+import json
+import boto3
+
+s3 = boto3.client("s3")
+
+def lambda_handler(event, context):
+    # Triggered by S3 upload
+    bucket = event["Records"][0]["s3"]["bucket"]["name"]
+    key = event["Records"][0]["s3"]["object"]["key"]
+    
+    # Download and process the file
+    response = s3.get_object(Bucket=bucket, Key=key)
+    data = json.loads(response["Body"].read())
+    
+    # Transform
+    processed = [
+        {**record, "processed_at": context.function_name}
+        for record in data
+        if record.get("status") == "active"
+    ]
+    
+    # Write to processed bucket
+    output_key = key.replace("raw/", "processed/")
+    s3.put_object(
+        Bucket="data-lake-processed",
+        Key=output_key,
+        Body=json.dumps(processed)
+    )
+    
+    return {"statusCode": 200, "records_processed": len(processed)}
+```
+
+## Step Functions — Orchestrating Pipelines
+
+```json
+{
+  "Comment": "Daily ETL Pipeline",
+  "StartAt": "ExtractData",
+  "States": {
+    "ExtractData": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:123456789:function:extract",
+      "Next": "ValidateData"
+    },
+    "ValidateData": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:123456789:function:validate",
+      "Next": "CheckQuality"
+    },
+    "CheckQuality": {
+      "Type": "Choice",
+      "Choices": [{
+        "Variable": "$.quality_score",
+        "NumericGreaterThan": 0.95,
+        "Next": "LoadToWarehouse"
+      }],
+      "Default": "SendAlert"
+    },
+    "LoadToWarehouse": {
+      "Type": "Task",
+      "Resource": "arn:aws:lambda:us-east-1:123456789:function:load",
+      "End": true
+    },
+    "SendAlert": {
+      "Type": "Task",
+      "Resource": "arn:aws:states:::sns:publish",
+      "Parameters": {
+        "TopicArn": "arn:aws:sns:us-east-1:123456789:data-alerts",
+        "Message": "Data quality check failed"
+      },
+      "End": true
+    }
+  }
+}
+```
+
+## Lambda Limits to Know
+
+- **Execution timeout**: 15 minutes max
+- **Memory**: Up to 10 GB
+- **Package size**: 250 MB (unzipped)
+- **Concurrent executions**: 1000 (default, can be increased)
+
+> **When to use Lambda vs Glue**: Lambda for lightweight event-driven processing (under 15 min, under 10 GB). Glue for heavy Spark-based ETL jobs that process terabytes.

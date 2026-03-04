@@ -1,0 +1,73 @@
+---
+title: "Incremental Models & Snapshots"
+description: "Build efficient incremental pipelines and track slowly changing dimensions with dbt snapshots."
+order: 3
+---
+
+Incremental models are the key to performant dbt pipelines. Instead of rebuilding entire tables, they process only new or changed data.
+
+## Incremental Models
+
+```sql
+-- models/marts/fct_orders.sql
+{{ config(
+    materialized='incremental',
+    unique_key='order_id',
+    incremental_strategy='merge'
+) }}
+
+SELECT
+    order_id,
+    customer_id,
+    amount,
+    order_date,
+    CURRENT_TIMESTAMP() AS loaded_at
+FROM {{ ref('stg_orders') }}
+
+{% if is_incremental() %}
+    WHERE order_date > (SELECT MAX(order_date) FROM {{ this }})
+{% endif %}
+```
+
+On the first run, dbt creates the full table. On subsequent runs, it only processes rows where `order_date` is newer than the current max.
+
+## Incremental Strategies
+
+- **append**: Simply INSERT new rows (fastest, but no dedup)
+- **merge**: UPSERT based on `unique_key` (handles updates)
+- **delete+insert**: Delete matching rows, then insert (good for partitioned data)
+
+## Snapshots — SCD Type 2
+
+Snapshots track how source data changes over time, implementing Slowly Changing Dimension Type 2.
+
+```sql
+-- snapshots/snap_customers.sql
+{% snapshot snap_customers %}
+
+{{ config(
+    target_schema='snapshots',
+    unique_key='customer_id',
+    strategy='timestamp',
+    updated_at='updated_at'
+) }}
+
+SELECT
+    customer_id,
+    customer_name,
+    email,
+    plan_type,
+    updated_at
+FROM {{ source('raw', 'customers') }}
+
+{% endsnapshot %}
+```
+
+This creates a table with `dbt_valid_from` and `dbt_valid_to` columns that track the history of each customer record.
+
+```bash
+# Run snapshots
+dbt snapshot
+```
+
+> **When to use incremental vs snapshot**: Use incremental models for append-only or update-in-place fact tables. Use snapshots when you need to preserve the full history of dimension changes.

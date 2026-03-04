@@ -1,0 +1,89 @@
+---
+title: "Process Management & System Monitoring"
+description: "Monitor system resources, manage processes, and troubleshoot production servers."
+order: 4
+---
+
+When your Spark job is OOM-killing, your ETL is stuck, or disk is full — these Linux skills save you.
+
+## Process Management
+
+```bash
+# View running processes
+ps aux | grep spark           # find Spark processes
+ps aux --sort=-%mem | head    # top memory consumers
+ps aux --sort=-%cpu | head    # top CPU consumers
+
+# Real-time monitoring
+top                           # interactive process monitor
+htop                          # better version of top (install first)
+
+# Kill processes
+kill <pid>                    # graceful stop
+kill -9 <pid>                 # force kill
+pkill -f "python etl.py"     # kill by name pattern
+```
+
+## Memory and Disk
+
+```bash
+# Memory usage
+free -h                       # human-readable memory stats
+# Look for: available memory, swap usage
+
+# Disk usage
+df -h                         # filesystem disk usage
+du -sh /data/*                # directory sizes
+du -sh /data/* | sort -rh | head  # largest directories
+
+# Find large files
+find / -type f -size +1G 2>/dev/null  # files over 1 GB
+```
+
+## Networking
+
+```bash
+# Check connectivity
+ping -c 3 db-host.example.com
+curl -I https://api.example.com/health   # HTTP health check
+
+# Check open ports
+ss -tuln                      # listening ports
+netstat -an | grep 5432       # check if PostgreSQL port is open
+
+# Download files
+curl -o data.csv https://api.example.com/export
+wget https://example.com/dataset.zip
+```
+
+## Cron Jobs
+
+```bash
+# Edit crontab
+crontab -e
+
+# Run ETL every day at 6 AM
+0 6 * * * /home/dataeng/scripts/daily_etl.sh >> /var/log/etl.log 2>&1
+
+# Run data quality check every hour
+0 * * * * /home/dataeng/scripts/dq_check.sh
+
+# Format: minute hour day_of_month month day_of_week command
+```
+
+## SSH and Remote Servers
+
+```bash
+# Connect to an EMR cluster
+ssh -i key.pem hadoop@ec2-xx-xx-xx-xx.compute.amazonaws.com
+
+# Copy files to/from remote
+scp local_file.py user@remote:/path/to/dest/
+scp user@remote:/data/output.csv ./local/
+
+# SSH tunnel for database access
+ssh -L 5432:db-host:5432 bastion-server
+# Now connect to localhost:5432 to reach the remote database
+```
+
+> **Production Debugging Checklist**: When a pipeline fails on a remote server, check in this order: disk space (`df -h`), memory (`free -h`), running processes (`ps aux`), logs (`tail -f /var/log/...`), network (`curl` the dependencies).

@@ -1,0 +1,45 @@
+---
+title: "UDFs & Vectorization"
+description: "How to use Python in Spark without destroying performance."
+order: 5
+---
+
+Sometimes, standard PySpark SQL functions aren't enough to express complex business logic. User Defined Functions (UDFs) allow you to write custom Python code and apply it to a DataFrame.
+
+## The Cost of Standard UDFs
+
+When you write a standard Python UDF, Spark has no insight into what the function does. More importantly, executing it carries a massive serialization penalty. 
+
+Data must be moved from the JVM (where Spark lives) into a Python process row-by-row. This is incredibly slow.
+
+```python
+from pyspark.sql.functions import udf
+from pyspark.sql.types import IntegerType
+
+# Inefficient row-by-row UDF
+def square_num(x):
+    return x * x
+
+square_udf = udf(square_num, IntegerType())
+df.withColumn("squared", square_udf(df["number"]))
+```
+
+## Vectorized (Pandas) UDFs
+
+Introduced in Spark 2.3, Pandas UDFs (Vectorized UDFs) solve this serialization bottleneck by using Apache Arrow. 
+
+Instead of moving data one row at a time, Arrow moves columnar blocks of data between the JVM and Python. Operations are then executed using Pandas/NumPy C-optimized libraries.
+
+```python
+from pyspark.sql.functions import pandas_udf
+import pandas as pd
+
+# Highly efficient vectorized UDF
+@pandas_udf('integer')
+def square_pandas_udf(s: pd.Series) -> pd.Series:
+    return s * s
+
+df.withColumn("squared", square_pandas_udf(df["number"]))
+```
+
+Whenever possible, prefer built-in Spark SQL functions. If you must write custom logic, always use Vectorized UDFs!

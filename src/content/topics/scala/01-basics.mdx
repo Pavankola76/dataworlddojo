@@ -1,0 +1,71 @@
+---
+title: "Scala Basics for Big Data"
+description: "Learn the fundamentals of Scala — the language behind Apache Spark's core engine."
+order: 1
+---
+
+Scala (Scalable Language) is a statically-typed language that runs on the JVM. Apache Spark is written in Scala, and understanding Scala gives you deeper insight into Spark internals and better performance tuning ability.
+
+## Why Scala for Data Engineering?
+
+Spark is written natively in Scala. While PySpark is popular, Scala offers direct access to Spark's full API with no serialization overhead. Many production Spark jobs at companies like Netflix, LinkedIn, and Uber are written in Scala.
+
+## Variables and Types
+
+```scala
+// Immutable (preferred — functional style)
+val name: String = "Alice"
+val age: Int = 28
+
+// Mutable (use sparingly)
+var counter: Int = 0
+counter += 1
+
+// Type inference — Scala figures out the type
+val salary = 120000.50  // inferred as Double
+val active = true       // inferred as Boolean
+```
+
+## Functions
+
+```scala
+// Basic function
+def greet(name: String): String = {
+  s"Hello, $name!"
+}
+
+// Single expression (no braces needed)
+def square(x: Int): Int = x * x
+
+// Anonymous function (lambda)
+val double = (x: Int) => x * 2
+println(double(5))  // 10
+```
+
+## Collections
+
+```scala
+// Immutable List
+val numbers = List(1, 2, 3, 4, 5)
+val doubled = numbers.map(_ * 2)        // List(2, 4, 6, 8, 10)
+val evens = numbers.filter(_ % 2 == 0)  // List(2, 4)
+
+// Map (key-value)
+val config = Map("host" -> "localhost", "port" -> "5432")
+val host = config.getOrElse("host", "unknown")
+
+// Tuple
+val record = ("Alice", 28, 120000)
+println(record._1)  // "Alice"
+```
+
+## String Interpolation
+
+```scala
+val table = "orders"
+val limit = 100
+val query = s"SELECT * FROM $table LIMIT $limit"
+println(query)  // SELECT * FROM orders LIMIT 100
+```
+
+> **Key Difference from Python**: Scala is statically typed and compiled, which means type errors are caught at compile time rather than at runtime. This makes production pipelines more reliable.

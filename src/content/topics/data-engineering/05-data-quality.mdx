@@ -1,0 +1,86 @@
+---
+title: "Data Quality & Observability"
+description: "Build reliable pipelines with data quality checks, monitoring, and observability frameworks."
+order: 5
+---
+
+Data quality is the #1 concern for data engineering teams. Bad data costs companies an average of $12.9 million per year.
+
+## The Five Pillars of Data Quality
+
+**Completeness**: Are all expected records present? Are there null values where there should not be?
+
+**Accuracy**: Do values correctly represent reality? Is revenue actually in USD?
+
+**Consistency**: Does the same entity have the same values across different tables?
+
+**Timeliness**: Is the data arriving on time? Is it fresh enough for its use case?
+
+**Uniqueness**: Are there duplicate records?
+
+## Implementing Quality Checks
+
+```python
+from pyspark.sql import functions as F
+
+def validate_orders(df):
+    checks = {}
+    
+    # Completeness
+    checks["null_order_ids"] = df.filter(F.col("order_id").isNull()).count()
+    
+    # Uniqueness
+    total = df.count()
+    unique = df.select("order_id").distinct().count()
+    checks["duplicate_rate"] = (total - unique) / total
+    
+    # Accuracy
+    checks["negative_amounts"] = df.filter(F.col("amount") < 0).count()
+    checks["future_dates"] = df.filter(F.col("order_date") > F.current_date()).count()
+    
+    # Freshness
+    max_date = df.agg(F.max("order_date")).collect()[0][0]
+    checks["data_freshness_days"] = (datetime.now().date() - max_date).days
+    
+    # Fail if any critical check fails
+    if checks["null_order_ids"] > 0:
+        raise ValueError(f"Found {checks['null_order_ids']} null order IDs")
+    if checks["duplicate_rate"] > 0.01:
+        raise ValueError(f"Duplicate rate too high: {checks['duplicate_rate']:.2%}")
+    
+    return checks
+```
+
+## Great Expectations
+
+```python
+import great_expectations as gx
+
+context = gx.get_context()
+
+# Define expectations
+validator = context.sources.pandas_default.read_csv("orders.csv")
+validator.expect_column_values_to_not_be_null("order_id")
+validator.expect_column_values_to_be_between("amount", min_value=0, max_value=1000000)
+validator.expect_column_values_to_be_unique("order_id")
+validator.expect_column_values_to_be_in_set("status", ["pending", "shipped", "delivered"])
+
+results = validator.validate()
+```
+
+## Circuit Breaker Pattern
+
+If data quality is too poor, stop the pipeline before it corrupts downstream tables.
+
+```python
+quality_score = run_quality_checks(df)
+
+if quality_score < 0.95:
+    send_alert("Data quality below threshold — pipeline halted")
+    raise Exception(f"Quality score {quality_score} below 0.95 threshold")
+
+# Only proceed if quality is acceptable
+write_to_warehouse(df)
+```
+
+> **Philosophy**: Catching bad data at the Bronze/Silver boundary is 100x cheaper than fixing it after it reaches dashboards and business decisions.

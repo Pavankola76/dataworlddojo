@@ -1,0 +1,58 @@
+---
+title: "Error Handling & Logging"
+description: "How to stop your pipeline from silently failing in the middle of the night."
+order: 5
+---
+
+Pipelines crash. APIs rate-limit you. Bad data arrives. Error handling is the difference between a minor hiccup and a corrupted database.
+
+## Try-Except Blocks
+
+Always wrap dangerous operations (like network calls or parsing raw data) in `try-except` blocks to handle known failures gracefully.
+
+```python
+import json
+
+def parse_record(raw_string):
+    try:
+        data = json.loads(raw_string)
+        return data["id"]
+    except json.JSONDecodeError:
+        print("Failed to decode JSON. Skipping record.")
+        return None
+    except KeyError:
+        print("Record is missing 'id' key.")
+        return None
+```
+
+## Raising Exceptions
+
+Sometimes you want a pipeline to fail immediately if dependencies are unmet.
+
+```python
+def connect_to_db(credentials):
+    if not credentials:
+        raise ValueError("Database credentials must be provided!")
+    print("Connected.")
+```
+
+## Logging vs Printing
+
+Never use `print()` in production. Always use Python's built-in `logging` module. It adds timestamps, log levels, and allows routing logs to external systems (like Datadog or CloudWatch).
+
+```python
+import logging
+
+# Configure logger
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
+def process_data(file_name):
+    logging.info(f"Starting execution for {file_name}")
+    try:
+        # Simulate processing error
+        raise FileNotFoundError("Could not find file.")
+    except Exception as e:
+        logging.error(f"Pipeline failed: {str(e)}")
+```
+
+Proper logging is essential for diagnosing failures across distributed systems.

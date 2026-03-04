@@ -1,0 +1,34 @@
+---
+title: "Performance Tuning & EXPLAIN"
+description: "Write highly optimized SQL queries and understand execution plans overhead."
+order: 8
+---
+
+Writing SQL that returns the correct data is only step one. Step two is writing SQL that returns the correct data *efficiently*. 
+
+## The EXPLAIN Plan
+
+The `EXPLAIN` keyword in front of a query tells the database engine to show you its execution plan—the exact steps and algorithms it will use to fetch the data.
+
+```sql
+EXPLAIN ANALYZE
+SELECT 
+    d.department_name,
+    COUNT(e.id)
+FROM departments d
+LEFT JOIN employees e ON d.id = e.department_id
+GROUP BY d.department_name;
+```
+
+By reading the EXPLAIN plan, you can identify bottlenecks like sequential scans (reading the entire table) when an index could have been used.
+
+## Common Tuning Strategies
+
+1. **Only SELECT what you need**: Avoid `SELECT *`. Explicitly list columns to reduce network IO and memory usage.
+2. **Filter early and often**: Apply `WHERE` clauses as aggressively as possible *before* applying `JOIN`s to reduce the size of the intermediate datasets being shuffled in memory.
+3. **Beware of explicit sorting**: `ORDER BY` and `DISTINCT` can be incredibly expensive on large datasets. Only use them if absolutely necessary for the final output.
+4. **Use appropriate indexing**: Ensure that columns used in `JOIN`s, `WHERE` clauses, and `ORDER BY` operations are indexed correctly using BTrees or appropriate indexing strategies.
+
+### CTE Avoidance Boundary
+
+In legacy versions of some databases (like pre-PostgreSQL 12), CTEs acted as optimization fences, meaning indexes could not be pushed down into them. While modernization has mostly fixed this, in engines like Redshift, deeply nested CTEs can still cause suboptimal query plans. When performance is critical, testing CTEs versus subqueries or temporary tables is highly recommended.

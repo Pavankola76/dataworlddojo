@@ -1,0 +1,76 @@
+---
+title: "Window Functions in PySpark"
+description: "Learn to apply complex analytical functions across logical groupings of rows without reducing the number of rows."
+order: 3
+---
+
+Window functions act on a group of rows (a "window") and return a single value for each row. Unlike `.groupBy()`, which collapses rows into a single aggregation, a window function retains all the original rows while adding the calculated analytical values alongside them.
+
+They are essential for tasks like:
+*   Calculating a running total.
+*   Ranking items within a category.
+*   Finding the previous or next row's value.
+
+## Defining a WindowSpec
+
+Before you can use a window function, you must define the "Window" over which the function will operate. This is done using `Window.partitionBy()` and optionally `Window.orderBy()`.
+
+```python
+from pyspark.sql.window import Window
+from pyspark.sql.functions import col, sum, rank, lag
+
+# Partition by department, order by salary descending
+windowSpec = Window.partitionBy("department").orderBy(col("salary").desc())
+```
+
+*   `partitionBy("department")`: The window operation restarts for each new department. It's conceptually similar to `GROUP BY`.
+*   `orderBy(...)`: Determines the logical order of rows *within* that partition.
+
+## Common Window Functions
+
+### 1. Ranking Functions
+
+If you want to find the top earner in each department:
+
+```python
+# Assuming a DataFrame named `df` with columns: emp_id, department, salary
+ranked_df = df.withColumn("rank", rank().over(windowSpec))
+
+# Filter to get the top earner per department
+top_earners = ranked_df.filter(col("rank") == 1)
+```
+
+### 2. LAG and LEAD
+
+Useful for calculating differences between consecutive events. For example, comparing sales from the current month to the previous month.
+
+```python
+timeWindow = Window.partitionBy("store_id").orderBy("month")
+
+# Get the sales from the previous month
+df_with_lag = df.withColumn(
+    "prev_month_sales", 
+    lag("sales", 1).over(timeWindow)
+)
+
+# Calculate growth
+df_growth = df_with_lag.withColumn(
+    "growth", 
+    col("sales") - col("prev_month_sales")
+)
+```
+
+## Running Totals
+
+To calculate cumulative sums, you define an expanding window frame using `rowsBetween`.
+
+```python
+# Unbounded Preceding means from the start of the partition up to the current row
+cumulativeWindow = Window.partitionBy("user_id") \
+    .orderBy("date") \
+    .rowsBetween(Window.unboundedPreceding, Window.currentRow)
+
+running_total_df = df.withColumn("running_total", sum("purchase_amount").over(cumulativeWindow))
+```
+
+Window functions are incredibly powerful and often perform better than complex self-joins or cross-joins when doing analytical reporting in PySpark!

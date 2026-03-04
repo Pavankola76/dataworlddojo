@@ -1,0 +1,28 @@
+---
+title: "Python Basics for Data Engineering"
+description: "Core Python concepts every data engineer must know."
+order: 1
+---
+
+Python is the most popular language for writing custom data pipelines, orchestrating workflows (Airflow), and working with big data frameworks (PySpark).
+
+## Data Collections
+Understanding lists, dictionaries, sets, and tuples is non-negotiable.
+
+```python
+# List comprehension: the fastest way to map/filter lists
+squared = [x**2 for x in range(10) if x % 2 == 0]
+
+# Dictionary access with .get() to avoid KeyErrors
+record = {"id": 1, "name": "Event"}
+event_type = record.get("type", "Unknown")
+```
+
+## Generators
+When dealing with large files, always use generators (`yield`) instead of returning large lists to save memory.
+
+```python
+def read_large_file(file_object):
+    for line in file_object:
+        yield line.strip()
+```

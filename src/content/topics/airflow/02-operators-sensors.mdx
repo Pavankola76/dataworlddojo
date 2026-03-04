@@ -1,0 +1,91 @@
+---
+title: "Operators, Sensors & Hooks"
+description: "Master the building blocks of Airflow DAGs — operators for tasks, sensors for waiting, and hooks for connections."
+order: 2
+---
+
+Operators define what each task does. Sensors wait for conditions. Hooks manage connections to external systems.
+
+## Common Operators
+
+```python
+from airflow.operators.python import PythonOperator
+from airflow.operators.bash import BashOperator
+from airflow.providers.common.sql.operators.sql import SQLExecuteQueryOperator
+
+# Python — run any Python function
+python_task = PythonOperator(
+    task_id="process_data",
+    python_callable=my_function,
+    op_kwargs={"date": "{{ ds }}"}
+)
+
+# Bash — run shell commands
+bash_task = BashOperator(
+    task_id="run_dbt",
+    bash_command="cd /dbt && dbt run --select staging"
+)
+
+# SQL — execute queries
+sql_task = SQLExecuteQueryOperator(
+    task_id="create_table",
+    conn_id="postgres_warehouse",
+    sql="CREATE TABLE IF NOT EXISTS staging.events AS SELECT * FROM raw.events"
+)
+```
+
+## Sensors — Wait for Conditions
+
+```python
+from airflow.sensors.filesystem import FileSensor
+from airflow.providers.amazon.aws.sensors.s3 import S3KeySensor
+
+# Wait for a file to appear
+file_sensor = FileSensor(
+    task_id="wait_for_file",
+    filepath="/data/incoming/daily_export.csv",
+    poke_interval=60,
+    timeout=3600,
+    mode="poke"
+)
+
+# Wait for S3 object
+s3_sensor = S3KeySensor(
+    task_id="wait_for_s3",
+    bucket_name="raw-data",
+    bucket_key="events/{{ ds }}/data.parquet",
+    aws_conn_id="aws_default",
+    mode="reschedule"  # frees worker slot while waiting
+)
+```
+
+## TaskFlow API (Modern Syntax)
+
+```python
+from airflow.decorators import dag, task
+from datetime import datetime
+
+@dag(schedule="@daily", start_date=datetime(2024, 1, 1), catchup=False)
+def etl_pipeline():
+
+    @task
+    def extract():
+        return {"records": 1000, "source": "api"}
+
+    @task
+    def transform(data: dict):
+        data["records_clean"] = data["records"] - 50
+        return data
+
+    @task
+    def load(data: dict):
+        print(f"Loading {data['records_clean']} records")
+
+    raw = extract()
+    cleaned = transform(raw)
+    load(cleaned)
+
+etl_pipeline()
+```
+
+> **Best Practice**: Use `mode="reschedule"` for sensors instead of `mode="poke"`. Poke mode keeps the worker slot occupied while waiting, whereas reschedule frees it up.

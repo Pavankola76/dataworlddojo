@@ -1,0 +1,82 @@
+---
+title: "ML Pipelines & Model Deployment"
+description: "Build reproducible ML pipelines with scikit-learn and deploy models to production."
+order: 7
+---
+
+Production ML is not just about training models. It is about building reproducible pipelines that can be tested, versioned, and served at scale.
+
+## Scikit-Learn Pipelines
+
+```python
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler, OneHotEncoder
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
+
+numeric_features = ["age", "salary", "tenure"]
+categorical_features = ["department", "city"]
+
+preprocessor = ColumnTransformer(transformers=[
+    ("num", StandardScaler(), numeric_features),
+    ("cat", OneHotEncoder(handle_unknown="ignore"), categorical_features)
+])
+
+pipeline = Pipeline(steps=[
+    ("preprocessor", preprocessor),
+    ("classifier", RandomForestClassifier(n_estimators=100))
+])
+
+pipeline.fit(X_train, y_train)
+print(f"Accuracy: {pipeline.score(X_test, y_test):.3f}")
+```
+
+## Model Serialization
+
+```python
+import joblib
+
+# Save the entire pipeline
+joblib.dump(pipeline, "model_pipeline.pkl")
+
+# Load and predict
+loaded_pipeline = joblib.load("model_pipeline.pkl")
+predictions = loaded_pipeline.predict(new_data)
+```
+
+## MLflow for Experiment Tracking
+
+```python
+import mlflow
+import mlflow.sklearn
+
+mlflow.set_experiment("churn_prediction")
+
+with mlflow.start_run():
+    pipeline.fit(X_train, y_train)
+    accuracy = pipeline.score(X_test, y_test)
+
+    mlflow.log_param("n_estimators", 100)
+    mlflow.log_metric("accuracy", accuracy)
+    mlflow.sklearn.log_model(pipeline, "model")
+```
+
+## Model Serving with FastAPI
+
+```python
+from fastapi import FastAPI
+import joblib
+import pandas as pd
+
+app = FastAPI()
+model = joblib.load("model_pipeline.pkl")
+
+@app.post("/predict")
+def predict(data: dict):
+    df = pd.DataFrame([data])
+    prediction = model.predict(df)[0]
+    probability = model.predict_proba(df)[0].max()
+    return {"prediction": int(prediction), "confidence": float(probability)}
+```
+
+> **Data Engineer's Responsibility**: Data engineers own the infrastructure that serves models — the feature stores that provide real-time features, the batch prediction pipelines, and the monitoring systems that detect model drift.

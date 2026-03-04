@@ -1,0 +1,76 @@
+---
+title: "CI/CD Pipelines for Data Engineering"
+description: "Automate testing, building, and deploying data pipelines with GitHub Actions and Docker."
+order: 5
+---
+
+CI/CD brings software engineering rigor to data pipelines. Every change is tested, built, and deployed automatically.
+
+## GitHub Actions for dbt + Docker
+
+```yaml
+# .github/workflows/data-pipeline.yml
+name: Data Pipeline CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install dbt-snowflake pytest
+
+      - name: Run dbt compile
+        run: dbt compile --profiles-dir ./profiles
+
+      - name: Run dbt tests
+        run: dbt test --profiles-dir ./profiles
+        env:
+          SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+          SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}
+
+  build-and-push:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Login to ECR
+        run: aws ecr get-login-password | docker login --username AWS --password-stdin 123456789.dkr.ecr.us-east-1.amazonaws.com
+
+      - name: Build and push
+        run: |
+          docker build -t etl-pipeline:${{ github.sha }} .
+          docker tag etl-pipeline:${{ github.sha }} 123456789.dkr.ecr.us-east-1.amazonaws.com/etl-pipeline:${{ github.sha }}
+          docker push 123456789.dkr.ecr.us-east-1.amazonaws.com/etl-pipeline:${{ github.sha }}
+```
+
+## Deployment Strategy
+
+```
+PR Opened → Run Tests → dbt compile + test → Code Review
+PR Merged → Build Docker Image → Push to ECR → Deploy to Staging
+Manual Approval → Deploy to Production
+```
+
+> **Data Pipeline CI/CD Rule**: Never deploy directly to production. Always go through staging first, run data quality tests against staging data, and require manual approval for production deployment.

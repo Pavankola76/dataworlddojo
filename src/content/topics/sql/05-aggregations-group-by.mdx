@@ -1,0 +1,49 @@
+---
+title: "Aggregations & GROUP BY"
+description: "Summarize massive datasets using aggregations, GROUP BY, and HAVING."
+order: 5
+---
+
+Aggregations allow you to summarize millions of rows into actionable metrics. 
+
+## The GROUP BY Clause
+
+`GROUP BY` collapses multiple rows that share the same values into a single summary row. It is almost always used alongside aggregate functions like `COUNT()`, `SUM()`, `AVG()`, `MAX()`, and `MIN()`.
+
+```sql
+SELECT 
+    department,
+    COUNT(employee_id) as total_employees,
+    AVG(salary) as average_salary,
+    MAX(salary) as highest_salary
+FROM employees
+GROUP BY department;
+```
+
+## The HAVING Clause
+
+What if you want to filter the results *after* they have been aggregated? You cannot use `WHERE` because `WHERE` filters rows *before* aggregation. Instead, use `HAVING`.
+
+```sql
+SELECT 
+    department,
+    AVG(salary) as average_salary
+FROM employees
+GROUP BY department
+HAVING AVG(salary) > 80000;
+```
+
+### Grouping by Multiple Columns
+
+You can group by multiple columns to get a finer level of granularity.
+
+```sql
+SELECT 
+    department,
+    job_title,
+    SUM(salary) as total_payroll
+FROM employees
+GROUP BY department, job_title;
+```
+
+Mastering aggregations is essential for building dashboards, reporting, and analytic workloads.

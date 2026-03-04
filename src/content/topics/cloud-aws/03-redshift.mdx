@@ -1,0 +1,64 @@
+---
+title: "Amazon Redshift — Cloud Data Warehousing"
+description: "Design schemas, load data, and optimize queries in Amazon Redshift."
+order: 3
+---
+
+Amazon Redshift is a fully managed, petabyte-scale data warehouse optimized for analytical queries (OLAP).
+
+## Architecture
+
+Redshift uses a **columnar storage** format and **massively parallel processing (MPP)**. Data is distributed across compute nodes, and queries run in parallel.
+
+```
+Leader Node → Compute Node 1 → Slices (partitions of data)
+           → Compute Node 2 → Slices
+           → Compute Node 3 → Slices
+```
+
+## Creating Tables with Distribution Keys
+
+```sql
+CREATE TABLE sales (
+    sale_id        BIGINT IDENTITY(1,1),
+    customer_id    INT NOT NULL,
+    product_id     INT NOT NULL,
+    sale_date      DATE NOT NULL SORTKEY,
+    amount         DECIMAL(10,2),
+    region         VARCHAR(50)
+)
+DISTSTYLE KEY
+DISTKEY (customer_id);
+```
+
+**DISTKEY**: Determines how rows are distributed across nodes. Choose the column most frequently used in JOINs.
+
+**SORTKEY**: Determines the physical order of data on disk. Choose the column most frequently used in WHERE clauses and range filters.
+
+## Loading Data from S3
+
+```sql
+COPY sales
+FROM 's3://data-lake/curated/sales/'
+IAM_ROLE 'arn:aws:iam::123456789:role/RedshiftLoadRole'
+FORMAT AS PARQUET;
+```
+
+## Redshift Spectrum — Query S3 Directly
+
+Query data in S3 without loading it into Redshift. Perfect for historical data that is rarely accessed.
+
+```sql
+CREATE EXTERNAL SCHEMA raw_data
+FROM DATA CATALOG
+DATABASE 'raw_db'
+IAM_ROLE 'arn:aws:iam::123456789:role/SpectrumRole';
+
+-- Query S3 data through Redshift
+SELECT region, SUM(amount) as total_revenue
+FROM raw_data.events
+WHERE event_date >= '2024-01-01'
+GROUP BY region;
+```
+
+> **Performance Tip**: Use `ANALYZE COMPRESSION` to find the optimal column encoding. Proper encoding can reduce storage by 60-80% and significantly improve query speed.

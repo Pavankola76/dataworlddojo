@@ -1,0 +1,76 @@
+---
+title: "Function Calling & Tool Use"
+description: "Enable LLMs to interact with external tools, APIs, and databases through structured function calling."
+order: 4
+---
+
+Function calling allows LLMs to invoke external tools — query databases, call APIs, execute code — making them far more useful in data engineering workflows.
+
+## How Function Calling Works
+
+Instead of generating a text response, the model outputs a structured function call with parameters.
+
+```python
+from openai import OpenAI
+
+client = OpenAI()
+
+tools = [{
+    "type": "function",
+    "function": {
+        "name": "query_database",
+        "description": "Execute a SQL query against the analytics database",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "sql": {"type": "string", "description": "The SQL query to execute"},
+                "database": {"type": "string", "enum": ["analytics", "production"]}
+            },
+            "required": ["sql", "database"]
+        }
+    }
+}]
+
+response = client.chat.completions.create(
+    model="gpt-4o",
+    messages=[{"role": "user", "content": "How many orders did we get last month?"}],
+    tools=tools
+)
+
+# The model returns a function call, not a text answer
+tool_call = response.choices[0].message.tool_calls[0]
+print(tool_call.function.name)       # "query_database"
+print(tool_call.function.arguments)  # {"sql": "SELECT COUNT(*)...", "database": "analytics"}
+```
+
+## Executing the Function
+
+```python
+import json
+
+args = json.loads(tool_call.function.arguments)
+# Execute the actual query
+result = execute_sql(args["sql"], args["database"])
+
+# Feed the result back to the model
+messages = [
+    {"role": "user", "content": "How many orders did we get last month?"},
+    response.choices[0].message,
+    {"role": "tool", "tool_call_id": tool_call.id, "content": str(result)}
+]
+
+final_response = client.chat.completions.create(
+    model="gpt-4o", messages=messages, tools=tools
+)
+print(final_response.choices[0].message.content)
+```
+
+## Data Engineering Tools to Expose
+
+Common functions you might expose to an LLM agent:
+- `query_database(sql, database)` — Run analytics queries
+- `check_pipeline_status(pipeline_name)` — Check Airflow DAG status
+- `get_table_schema(table_name)` — Retrieve column names and types
+- `run_data_quality_check(table, rules)` — Execute validation rules
+
+> **Safety Note**: Never let LLM-generated SQL run against production databases without validation. Use read-only connections and query sandboxing.

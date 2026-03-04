@@ -1,0 +1,81 @@
+---
+title: "Kafka Streams & Stream Processing"
+description: "Process real-time data streams with Kafka Streams and understand stream processing patterns."
+order: 5
+---
+
+Kafka Streams is a client library for building real-time stream processing applications. Unlike Spark Streaming or Flink, it requires no separate cluster — it runs as part of your application.
+
+## Stream Processing Patterns
+
+**Filtering**: Remove events that do not match criteria.
+
+**Mapping**: Transform each event (e.g., currency conversion).
+
+**Aggregation**: Count, sum, or average over windows of time.
+
+**Joining**: Combine two streams or a stream with a table.
+
+## Python Alternative: Faust
+
+Since Kafka Streams is JVM-only, Python teams often use Faust.
+
+```python
+import faust
+
+app = faust.App("order-processor", broker="kafka://localhost:9092")
+
+class Order(faust.Record):
+    order_id: int
+    customer: str
+    amount: float
+
+orders_topic = app.topic("orders", value_type=Order)
+
+# Simple filter and transform
+@app.agent(orders_topic)
+async def process_orders(orders):
+    async for order in orders:
+        if order.amount > 100:
+            print(f"High-value order: {order.order_id} - ${order.amount}")
+
+# Windowed aggregation: count orders per minute
+order_counts = app.Table("order_counts", default=int).tumbling(60.0)
+
+@app.agent(orders_topic)
+async def count_orders(orders):
+    async for order in orders:
+        order_counts[order.customer] += 1
+```
+
+## Spark Structured Streaming with Kafka
+
+```python
+from pyspark.sql import SparkSession
+from pyspark.sql.functions import from_json, col
+from pyspark.sql.types import StructType, StringType, DoubleType, IntegerType
+
+spark = SparkSession.builder.appName("KafkaStream").getOrCreate()
+
+schema = StructType() \
+    .add("order_id", IntegerType()) \
+    .add("customer", StringType()) \
+    .add("amount", DoubleType())
+
+df = spark.readStream \
+    .format("kafka") \
+    .option("kafka.bootstrap.servers", "localhost:9092") \
+    .option("subscribe", "orders") \
+    .option("startingOffsets", "latest") \
+    .load()
+
+parsed = df.select(from_json(col("value").cast("string"), schema).alias("data")).select("data.*")
+
+# Write to console for debugging
+query = parsed.writeStream \
+    .outputMode("append") \
+    .format("console") \
+    .start()
+```
+
+> **Choosing a Framework**: Use Kafka Streams/Faust for simple, low-latency transformations. Use Spark Structured Streaming or Flink for complex aggregations, joins, and stateful processing at scale.

@@ -1,0 +1,101 @@
+---
+title: "Terraform for AWS Data Infrastructure"
+description: "Provision S3, Glue, Redshift, and IAM resources for a complete data platform using Terraform."
+order: 2
+---
+
+This lesson walks through provisioning a real data engineering stack on AWS using Terraform.
+
+## S3 Data Lake with Lifecycle Policies
+
+```hcl
+resource "aws_s3_bucket" "data_lake" {
+  bucket = "company-data-lake-${var.environment}"
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "data_lake_lifecycle" {
+  bucket = aws_s3_bucket.data_lake.id
+
+  rule {
+    id     = "archive-old-data"
+    status = "Enabled"
+    filter { prefix = "raw/" }
+
+    transition {
+      days          = 90
+      storage_class = "GLACIER"
+    }
+
+    expiration { days = 365 }
+  }
+}
+```
+
+## IAM Role for Glue
+
+```hcl
+resource "aws_iam_role" "glue_role" {
+  name = "glue-etl-role"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Action = "sts:AssumeRole"
+      Effect = "Allow"
+      Principal = { Service = "glue.amazonaws.com" }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "glue_s3" {
+  role       = aws_iam_role.glue_role.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonS3FullAccess"
+}
+```
+
+## Glue Database and Crawler
+
+```hcl
+resource "aws_glue_catalog_database" "raw_db" {
+  name = "raw_db"
+}
+
+resource "aws_glue_crawler" "events_crawler" {
+  name          = "raw-events-crawler"
+  database_name = aws_glue_catalog_database.raw_db.name
+  role          = aws_iam_role.glue_role.arn
+
+  s3_target {
+    path = "s3://${aws_s3_bucket.data_lake.bucket}/raw/events/"
+  }
+
+  schedule = "cron(0 6 * * ? *)"
+}
+```
+
+## Variables and Outputs
+
+```hcl
+# variables.tf
+variable "environment" {
+  description = "Deployment environment"
+  type        = string
+  default     = "dev"
+}
+
+# outputs.tf
+output "data_lake_bucket" {
+  value = aws_s3_bucket.data_lake.bucket
+}
+
+output "glue_role_arn" {
+  value = aws_iam_role.glue_role.arn
+}
+```
+
+```bash
+# Apply for different environments
+terraform apply -var="environment=prod"
+terraform apply -var="environment=staging"
+```
+
+> **Module Pattern**: Once your Terraform grows beyond 200 lines, break it into modules (e.g., `modules/s3`, `modules/glue`, `modules/redshift`). Each module is a reusable, testable unit.

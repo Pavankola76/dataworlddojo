@@ -1,0 +1,22 @@
+---
+title: "Slowly Changing Dimensions (SCD)"
+description: "How to handle updates to dimensional data over time."
+order: 3
+---
+
+When dimensional data (like a customer's address) changes, how do we track it in the data warehouse? We use Slowly Changing Dimensions (SCD).
+
+## SCD Type 1: Overwrite
+The old value is simply overwritten with the new value.
+- **Pros**: Easy to implement, saves space.
+- **Cons**: No historical tracking. Past reports will change if re-run.
+
+## SCD Type 2: Add New Row
+A new row is inserted with the updated values. Columns like `valid_from`, `valid_to`, and `is_current` are used.
+- **Pros**: Perfect historical accuracy.
+- **Cons**: Database grows faster, queries are slightly more complex.
+
+## SCD Type 3: Add New Column
+A new column (e.g., `previous_address`) is added to the table.
+- **Pros**: Keeps history for the immediate previous value without adding rows.
+- **Cons**: Cannot track full history if it changes more than once.

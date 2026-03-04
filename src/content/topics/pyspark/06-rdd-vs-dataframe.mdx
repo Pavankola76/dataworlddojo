@@ -1,0 +1,37 @@
+---
+title: "RDD vs DataFrame API"
+description: "The history of Spark APIs and why DataFrames rule supreme."
+order: 6
+---
+
+If you read old Spark tutorials, you will see heavy reliance on RDDs (Resilient Distributed Datasets). Today, the DataFrame API is heavily favored. Why?
+
+## The RDD API
+
+RDDs are the low-level building block of Spark. They are simply distributed collections of objects.
+
+```python
+# RDD Example
+rdd = spark.sparkContext.parallelize([("Alice", 28), ("Bob", 35)])
+mapped_rdd = rdd.map(lambda row: (row[0], row[1] + 1))
+```
+
+While highly flexible, RDDs are "opaque" to Spark. Spark doesn't know what's inside the Python object, so it cannot optimize the query string.
+
+## The DataFrame API
+
+DataFrames add structure. A DataFrame is a distributed collection of data organized into named columns (essentially an RDD of `Row` objects with a known schema).
+
+```python
+# DataFrame Example
+df = spark.createDataFrame([("Alice", 28), ("Bob", 35)], ["name", "age"])
+df.filter(df.age > 30).show()
+```
+
+### The Catalyst Optimizer
+
+Because a DataFrame has a known schema, Spark can use its **Catalyst Optimizer** and **Tungsten Execution Engine**.
+
+Catalyst reads your code, creates a logical query plan, optimizes that plan (e.g., pushing filters down to the database before a join), and generates highly optimized physical execution code. Tungsten manages memory explicitly, avoiding Java Garbage Collection overhead.
+
+**Golden Rule:** Always use DataFrames/Datasets. Only drop down to RDDs if you need highly customized, unstructured data manipulation that cannot be expressed in SQL.

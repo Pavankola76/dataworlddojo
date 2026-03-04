@@ -1,0 +1,77 @@
+---
+title: "Docker Fundamentals for Data Engineers"
+description: "Understand containers, images, and why Docker is essential for reproducible data pipelines."
+order: 1
+---
+
+Docker packages your application and all its dependencies into a container — a lightweight, portable, and reproducible environment. For data engineers, Docker ensures your pipeline runs identically in development, testing, and production.
+
+## Why Docker for Data Engineering?
+
+- **Reproducibility**: "It works on my machine" becomes "It works everywhere"
+- **Isolation**: Each pipeline runs in its own environment with pinned dependencies
+- **Portability**: Run the same container locally, on EC2, or on Kubernetes
+- **Version control**: Docker images are versioned and immutable
+
+## Core Concepts
+
+**Image**: A read-only template containing your application, libraries, and OS. Think of it as a snapshot.
+
+**Container**: A running instance of an image. You can run multiple containers from the same image.
+
+**Dockerfile**: A text file with instructions to build an image.
+
+**Registry**: A repository for storing and sharing images (Docker Hub, AWS ECR, GCR).
+
+## Your First Dockerfile
+
+```dockerfile
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy application code
+COPY src/ ./src/
+COPY config/ ./config/
+
+# Set environment variable
+ENV ENVIRONMENT=production
+
+# Run the ETL script
+CMD ["python", "src/etl_pipeline.py"]
+```
+
+## Building and Running
+
+```bash
+# Build the image
+docker build -t my-etl-pipeline:v1.0 .
+
+# Run a container
+docker run --name etl-job my-etl-pipeline:v1.0
+
+# Run with environment variables
+docker run -e DB_HOST=mydb.example.com -e DB_PASSWORD=secret my-etl-pipeline:v1.0
+
+# Run interactively (for debugging)
+docker run -it my-etl-pipeline:v1.0 /bin/bash
+```
+
+## Essential Commands
+
+```bash
+docker images          # list local images
+docker ps              # list running containers
+docker ps -a           # list all containers (including stopped)
+docker logs <name>     # view container logs
+docker exec -it <name> bash  # shell into running container
+docker stop <name>     # stop a container
+docker rm <name>       # remove a container
+docker rmi <image>     # remove an image
+```
+
+> **Best Practice**: Always use specific version tags (e.g., `python:3.11-slim`) instead of `latest`. The `latest` tag can change unpredictably and break your pipeline.

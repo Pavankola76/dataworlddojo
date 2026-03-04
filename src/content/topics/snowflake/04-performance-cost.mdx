@@ -1,0 +1,75 @@
+---
+title: "Snowflake Performance & Cost Optimization"
+description: "Optimize query performance, manage warehouse costs, and implement data modeling best practices."
+order: 4
+---
+
+Snowflake's pay-per-second compute billing means performance optimization directly reduces cost.
+
+## Virtual Warehouse Sizing
+
+```sql
+-- Scale up for complex queries
+ALTER WAREHOUSE analytics_wh SET WAREHOUSE_SIZE = 'XLARGE';
+
+-- Scale back down after heavy workload
+ALTER WAREHOUSE analytics_wh SET WAREHOUSE_SIZE = 'SMALL';
+
+-- Auto-suspend when idle (saves credits)
+ALTER WAREHOUSE analytics_wh SET AUTO_SUSPEND = 60;  -- seconds
+ALTER WAREHOUSE analytics_wh SET AUTO_RESUME = TRUE;
+```
+
+## Query Optimization
+
+```sql
+-- Check query profile for bottlenecks
+SELECT query_id, query_text, execution_time, bytes_scanned
+FROM TABLE(INFORMATION_SCHEMA.QUERY_HISTORY())
+WHERE execution_time > 30000  -- over 30 seconds
+ORDER BY bytes_scanned DESC
+LIMIT 20;
+
+-- Use result caching (free — no compute needed)
+-- Identical queries within 24 hours return cached results automatically
+
+-- Materialized Views for expensive aggregations
+CREATE MATERIALIZED VIEW daily_revenue AS
+SELECT order_date, region, SUM(amount) AS total_revenue
+FROM curated.orders
+GROUP BY order_date, region;
+```
+
+## Data Modeling for Snowflake
+
+```sql
+-- Star Schema: Fact + Dimension tables
+CREATE TABLE fact_orders (
+    order_key       BIGINT,
+    customer_key    INT,
+    product_key     INT,
+    date_key        INT,
+    amount          DECIMAL(10,2),
+    quantity        INT
+) CLUSTER BY (date_key);
+
+CREATE TABLE dim_customers (
+    customer_key    INT,
+    customer_name   VARCHAR(200),
+    segment         VARCHAR(50),
+    region          VARCHAR(50)
+);
+```
+
+## Cost Monitoring
+
+```sql
+-- Check warehouse credit usage
+SELECT warehouse_name, SUM(credits_used) AS total_credits
+FROM SNOWFLAKE.ACCOUNT_USAGE.WAREHOUSE_METERING_HISTORY
+WHERE start_time >= DATEADD('day', -30, CURRENT_DATE)
+GROUP BY warehouse_name
+ORDER BY total_credits DESC;
+```
+
+> **Cost Saving Rule**: Separate warehouses by workload — small for BI dashboards, medium for analysts, large for ETL. This prevents expensive ETL jobs from consuming credits meant for interactive queries.

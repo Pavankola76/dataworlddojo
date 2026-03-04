@@ -1,0 +1,42 @@
+---
+title: "The Spark SQL Engine"
+description: "Mixing Python with pure SQL strings for readable pipelines."
+order: 8
+---
+
+PySpark isn't just a Python API; it contains a full-featured SQL engine. You can write raw SQL strings instead of chaining Python DataFrame methods.
+
+## Registering Temporary Views
+
+To write SQL against a DataFrame, you first register it as a temporary view. This view is stored in the memory of your `SparkSession` and disappears when the session dies.
+
+```python
+# Read data into DataFrame
+df = spark.read.parquet("sales.parquet")
+
+# Register as view
+df.createOrReplaceTempView("sales_data")
+```
+
+## Executing SQL
+
+Once registered, you can use `spark.sql()` to execute standard SQL commands.
+
+```python
+# Execute pure SQL
+result_df = spark.sql("""
+    SELECT store_id, SUM(revenue) as total_rev
+    FROM sales_data
+    WHERE date >= '2023-01-01'
+    GROUP BY store_id
+""")
+
+result_df.show()
+```
+
+## Choosing Between SQL and DataFrame API
+
+Under the hood, both approaches compile down to the exact same physical execution plan via the Catalyst Optimizer. There is zero performance difference.
+
+- **Use SQL** for complex aggregations, deeply nested logic, or when collaborating with analysts who only know SQL.
+- **Use the DataFrame API** when building highly modular, programmatic pipelines (e.g., dynamically generating column names in a `for` loop).

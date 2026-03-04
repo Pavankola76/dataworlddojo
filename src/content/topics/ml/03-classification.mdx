@@ -1,0 +1,76 @@
+---
+title: "Classification Models"
+description: "Learn the key classification algorithms: Logistic Regression, Decision Trees, Random Forests, and XGBoost."
+order: 3
+---
+
+Classification predicts a categorical label. It is the most common ML task in industry — fraud detection, churn prediction, spam filtering.
+
+## Logistic Regression
+
+Despite its name, logistic regression is a classification algorithm. It models the probability that an input belongs to a particular class.
+
+```python
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import classification_report
+
+model = LogisticRegression(max_iter=1000)
+model.fit(X_train, y_train)
+
+y_pred = model.predict(X_test)
+print(classification_report(y_test, y_pred))
+```
+
+## Decision Trees
+
+Decision trees split data based on feature thresholds to create a tree-like model of decisions.
+
+```python
+from sklearn.tree import DecisionTreeClassifier
+
+dt = DecisionTreeClassifier(max_depth=5, min_samples_leaf=10)
+dt.fit(X_train, y_train)
+print(f"Accuracy: {dt.score(X_test, y_test):.3f}")
+```
+
+## Random Forest
+
+An ensemble of decision trees. Each tree votes, and the majority wins. Reduces overfitting significantly.
+
+```python
+from sklearn.ensemble import RandomForestClassifier
+
+rf = RandomForestClassifier(n_estimators=100, max_depth=10, random_state=42)
+rf.fit(X_train, y_train)
+
+# Feature importance
+importances = pd.Series(rf.feature_importances_, index=X_train.columns)
+print(importances.sort_values(ascending=False).head(10))
+```
+
+## XGBoost
+
+The dominant algorithm in tabular data competitions and production ML systems.
+
+```python
+from xgboost import XGBClassifier
+
+xgb = XGBClassifier(
+    n_estimators=200,
+    max_depth=6,
+    learning_rate=0.1,
+    eval_metric="logloss"
+)
+xgb.fit(X_train, y_train)
+print(f"Accuracy: {xgb.score(X_test, y_test):.3f}")
+```
+
+## Evaluation Metrics
+
+- **Accuracy**: Correct predictions / total predictions (misleading for imbalanced data)
+- **Precision**: Of all predicted positives, how many are actually positive?
+- **Recall**: Of all actual positives, how many did the model catch?
+- **F1-Score**: Harmonic mean of precision and recall
+- **AUC-ROC**: Area under the Receiver Operating Characteristic curve
+
+> **When to use what**: Logistic Regression for interpretability, Random Forest for a solid baseline, XGBoost for maximum performance on structured data.

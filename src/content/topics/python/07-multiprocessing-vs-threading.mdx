@@ -1,0 +1,60 @@
+---
+title: "Multiprocessing vs Threading"
+description: "Concurrency and parallelism in Python pipelines."
+order: 7
+---
+
+Python executes code sequentially on a single CPU core. When dealing with big data, this is often too slow. 
+
+## The Global Interpreter Lock (GIL)
+
+Before discussing threading, you must understand the GIL. The CPython interpreter uses the GIL to prevent multiple native threads from executing Python bytecodes at once. 
+
+**This means true CPU parallelism cannot be achieved with Python Threading.**
+
+## Multithreading (For I/O-Bound Tasks)
+
+Threading is excellent for tasks where your program spends most of its time waiting on external resources (network requests, database API calls).
+
+```python
+import threading
+import requests
+
+def fetch_url(url):
+    response = requests.get(url)
+    print(f"Fetched {url}: {response.status_code}")
+
+urls = ["http://example.com"] * 5
+threads = []
+
+for url in urls:
+    t = threading.Thread(target=fetch_url, args=(url,))
+    threads.append(t)
+    t.start()
+
+for t in threads:
+    t.join()
+```
+
+## Multiprocessing (For CPU-Bound Tasks)
+
+If you are performing heavy mathematical calculations or parsing massive blobs of JSON (CPU-bound tasks), threading will not help due to the GIL. 
+
+Instead, you must use Multiprocessing, which spawns entirely isolated Python processes, each with its own memory space and GIL.
+
+```python
+from multiprocessing import Pool
+
+def heavy_computation(x):
+    return x * x * x
+
+if __name__ == '__main__':
+    inputs = [1, 2, 3, 4, 5]
+    with Pool(processes=4) as pool:
+        results = pool.map(heavy_computation, inputs)
+        print(results)
+```
+
+**Rule of Thumb:**
+- Scraping an API? Use Threads (or `asyncio`).
+- Processing gigabytes of strings? Use Multiprocessing.

@@ -1,0 +1,65 @@
+---
+title: "Introduction to PySpark & SparkSession"
+description: "Learn the fundamentals of Apache Spark architecture and how to initialize a SparkSession to start processing big data."
+order: 1
+---
+
+Apache Spark is a unified analytics engine for large-scale data processing. PySpark is the Python API for Spark, allowing you to use Python's simplicity alongside Spark's distributed processing power.
+
+## Why PySpark?
+
+In modern data engineering, processing datasets that exceed a single machine's memory (RAM) is a common challenge. Traditional libraries like Pandas are limited by the resources of a single node. PySpark solves this by distributing data across a cluster of computers (nodes) and processing it in parallel.
+
+### Key Concepts
+
+1.  **Driver Program**: The process running the `main()` function of the application and creating the `SparkContext`.
+2.  **Worker Node**: Any node that can run application code in the cluster.
+3.  **Executor**: A process launched for an application on a worker node, which runs tasks and keeps data in memory or disk storage.
+
+## The SparkSession
+
+Since Spark 2.0, the `SparkSession` has become the unified entry point to read data and execute SQL queries over data. It encapsulates `SparkContext`, `SQLContext`, and `HiveContext`.
+
+### Creating a SparkSession
+
+Before you can do anything in PySpark, you must initialize a `SparkSession`. Here is how you do it:
+
+```python
+from pyspark.sql import SparkSession
+
+# Initialize a SparkSession
+spark = SparkSession.builder \
+    .appName("IntroductionToPySpark") \
+    .master("local[*]") \
+    .getOrCreate()
+
+print(f"Spark Version: {spark.version}")
+```
+
+> **Note**: The `.master("local[*]")` configuration tells Spark to run locally using as many worker threads as there are logical cores on your machine. In a production cluster (like AWS EMR or Databricks), this would point to the cluster manager (e.g., YARN or Mesos).
+
+## Your First DataFrame
+
+A DataFrame is a distributed collection of data organized into named columns. It is conceptually equivalent to a table in a relational database or a DataFrame in Python/Pandas, but with richer optimizations under the hood.
+
+```python
+# Create some sample data
+data = [("Alice", 28), ("Bob", 35), ("Catherine", 24)]
+columns = ["Name", "Age"]
+
+# Create DataFrame
+df = spark.createDataFrame(data, columns)
+
+# Show the data
+df.show()
+```
+
+## Stopping the Session
+
+It's a best practice to cleanly shut down your Spark application to free up cluster resources.
+
+```python
+spark.stop()
+```
+
+In the next lesson, we will dive deeper into **DataFrame Operations** and learn how to filter, group, and aggregate large datasets efficiently.

@@ -1,0 +1,71 @@
+---
+title: "Introduction to Databricks & Delta Lake"
+description: "Understand Databricks' Lakehouse Platform and Delta Lake's ACID transactions on data lakes."
+order: 1
+---
+
+Databricks is a unified data platform built on Apache Spark. Delta Lake is its open-source storage layer that brings ACID transactions, schema enforcement, and time travel to data lakes.
+
+## The Lakehouse Architecture
+
+The lakehouse combines the best of data lakes and data warehouses:
+- **Open formats** (Parquet-based) — no vendor lock-in
+- **ACID transactions** — reliable writes and updates
+- **Schema enforcement** — catch bad data before it lands
+- **SQL analytics** — warehouse-like query performance on lake data
+
+## Delta Lake Basics
+
+```python
+# Write a Delta table
+df.write.format("delta").mode("overwrite").save("/mnt/data/orders")
+
+# Read a Delta table
+orders = spark.read.format("delta").load("/mnt/data/orders")
+
+# Create a managed Delta table
+df.write.format("delta").saveAsTable("catalog.schema.orders")
+```
+
+## ACID Transactions
+
+```python
+from delta.tables import DeltaTable
+
+delta_table = DeltaTable.forPath(spark, "/mnt/data/orders")
+
+# UPSERT (MERGE) — the most important operation in data engineering
+delta_table.alias("target").merge(
+    new_data.alias("source"),
+    "target.order_id = source.order_id"
+).whenMatchedUpdateAll() \
+ .whenNotMatchedInsertAll() \
+ .execute()
+```
+
+## Time Travel
+
+```python
+# Read a previous version
+df_v2 = spark.read.format("delta").option("versionAsOf", 2).load("/mnt/data/orders")
+
+# Read as of a timestamp
+df_yesterday = spark.read.format("delta") \
+    .option("timestampAsOf", "2024-03-14") \
+    .load("/mnt/data/orders")
+
+# View table history
+delta_table.history().show()
+```
+
+## Schema Evolution
+
+```python
+# Allow new columns to be added automatically
+df_with_new_cols.write.format("delta") \
+    .mode("append") \
+    .option("mergeSchema", "true") \
+    .save("/mnt/data/orders")
+```
+
+> **Delta Lake vs Parquet**: Plain Parquet files have no transaction support — concurrent writes can corrupt data, updates require rewriting entire partitions, and there is no schema enforcement. Delta Lake solves all of these.

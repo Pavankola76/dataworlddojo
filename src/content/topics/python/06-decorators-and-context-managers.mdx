@@ -1,0 +1,54 @@
+---
+title: "Decorators & Context Managers"
+description: "Mastering advanced Python features for resource management."
+order: 6
+---
+
+Two of Python's most powerful features are Decorators and Context Managers. Both are heavily used in data engineering to manage connections and execution metrics.
+
+## Context Managers (The `with` statement)
+
+When dealing with files or database connections, you must always ensure they are closed, even if an error occurs. Context managers handle this automatically.
+
+```python
+# The WRONG way
+f = open("data.csv", "r")
+data = f.read()
+# If an error happens before the next line, the file remains locked!
+f.close()
+
+# The RIGHT way
+with open("data.csv", "r") as f:
+    data = f.read()
+```
+
+You can define your own context managers for database connections to prevent connection leaks.
+
+## Decorators
+
+Decorators allow you to wrap a function to modify its behavior without changing its code. They are perfect for timing functions or adding retry logic.
+
+```python
+import time
+
+def execution_timer(func):
+    def wrapper(*args, **kwargs):
+        start = time.time()
+        result = func(*args, **kwargs)
+        end = time.time()
+        print(f"{func.__name__} took {end - start:.2f} seconds.")
+        return result
+    return wrapper
+
+@execution_timer
+def run_heavy_query():
+    time.sleep(2)
+    print("Done")
+
+run_heavy_query()
+# Output:
+# Done
+# run_heavy_query took 2.00 seconds.
+```
+
+Using decorators keeps your core business logic clean while abstracting away boilerplate code.

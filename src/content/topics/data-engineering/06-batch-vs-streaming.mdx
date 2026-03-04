@@ -1,0 +1,67 @@
+---
+title: "Batch vs Streaming Architecture"
+description: "Understand when to use batch processing vs stream processing and how to architect hybrid systems."
+order: 6
+---
+
+Choosing between batch and streaming processing is one of the most important architectural decisions in data engineering.
+
+## Batch Processing
+
+Data is collected over a period, then processed all at once on a schedule.
+
+```
+Source → Collect (hours/day) → Process All → Load → Serve
+```
+
+**Use when**: Latency of hours is acceptable, data volumes are large, transformations are complex.
+
+**Tools**: Spark, Glue, dbt, Airflow
+
+## Stream Processing
+
+Data is processed record-by-record or in micro-batches as it arrives.
+
+```
+Source → Event Stream → Process Immediately → Load → Serve
+```
+
+**Use when**: Low-latency is required (seconds to minutes), real-time dashboards, fraud detection, recommendations.
+
+**Tools**: Kafka, Flink, Spark Structured Streaming, Kinesis
+
+## Lambda Architecture
+
+Runs both batch and streaming in parallel. The batch layer provides accuracy, the speed layer provides freshness.
+
+```
+         ┌── Batch Layer (Spark) ──→ Batch Views ──┐
+Source ──│                                          ├── Serving Layer
+         └── Speed Layer (Kafka) ──→ Real-time Views┘
+```
+
+**Downside**: You maintain two codebases for the same logic.
+
+## Kappa Architecture
+
+Everything is a stream. Use Kafka as the source of truth, and reprocess historical data by replaying the stream.
+
+```
+Source → Kafka → Stream Processor → Serving Layer
+                    ↑ (replay for reprocessing)
+```
+
+**Advantage**: Single codebase. **Challenge**: Harder for complex aggregations.
+
+## When to Use What
+
+| Scenario | Architecture |
+|----------|-------------|
+| Daily reporting | Batch |
+| Real-time fraud detection | Streaming |
+| E-commerce recommendations | Streaming |
+| Monthly financial reports | Batch |
+| Live dashboards with historical data | Lambda/Kappa |
+| IoT sensor monitoring | Streaming |
+
+> **Practical Advice**: Start with batch. Add streaming only when a clear business requirement for low-latency exists. Most companies over-invest in streaming infrastructure before they need it.

@@ -1,0 +1,82 @@
+---
+title: "Handling Missing Data & Data Cleaning"
+description: "Techniques for detecting, filling, and removing null values in production pipelines."
+order: 5
+---
+
+Missing data is inevitable in real-world datasets. Knowing how to handle it cleanly is essential for pipeline reliability.
+
+## Detecting Missing Values
+
+```python
+import pandas as pd
+import numpy as np
+
+df = pd.DataFrame({
+    "name": ["Alice", "Bob", None, "Diana"],
+    "age": [28, np.nan, 35, 42],
+    "salary": [120000, 95000, np.nan, np.nan]
+})
+
+# Check for nulls
+print(df.isnull().sum())     # count nulls per column
+print(df.notnull().all())    # True if no nulls in each column
+print(df.isnull().any())     # True if any null in each column
+```
+
+## Dropping Nulls
+
+```python
+# Drop rows where ANY column is null
+df_clean = df.dropna()
+
+# Drop rows where specific columns are null
+df_clean = df.dropna(subset=["name", "age"])
+
+# Drop columns with more than 50% missing values
+threshold = len(df) * 0.5
+df_clean = df.dropna(axis=1, thresh=int(threshold))
+```
+
+## Filling Missing Values
+
+```python
+# Fill with a constant
+df["salary"].fillna(0, inplace=True)
+
+# Fill with column mean/median
+df["age"] = df["age"].fillna(df["age"].median())
+
+# Forward fill (propagate last valid value)
+df["salary"] = df["salary"].ffill()
+
+# Backward fill
+df["salary"] = df["salary"].bfill()
+```
+
+## Data Type Conversions
+
+Incorrect data types are a common source of pipeline failures.
+
+```python
+# Convert string dates to datetime
+df["created_at"] = pd.to_datetime(df["created_at"], errors="coerce")
+
+# Downcast numeric types to save memory
+df["age"] = pd.to_numeric(df["age"], downcast="integer")
+
+# Category type for low-cardinality strings (saves memory)
+df["department"] = df["department"].astype("category")
+```
+
+## Deduplication
+
+```python
+# Remove exact duplicate rows
+df_deduped = df.drop_duplicates()
+
+# Remove duplicates based on specific columns, keep last occurrence
+df_deduped = df.drop_duplicates(subset=["customer_id", "order_date"], keep="last")
+```
+
+> **Pipeline Pattern**: In production ETL, always log the count of rows dropped due to nulls or duplicates. Silent data loss is a leading cause of reporting errors.

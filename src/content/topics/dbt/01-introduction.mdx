@@ -1,0 +1,79 @@
+---
+title: "Introduction to dbt (Data Build Tool)"
+description: "Understand what dbt is, why it matters, and how it transforms the data transformation layer."
+order: 1
+---
+
+dbt (data build tool) is the industry-standard tool for transforming data inside your data warehouse. It lets you write transformations as SQL SELECT statements and handles materialization, testing, documentation, and lineage.
+
+## What dbt Does
+
+dbt focuses on the "T" in ELT. Raw data is already loaded into your warehouse (by tools like Fivetran, Airbyte, or Kafka). dbt transforms it into analytics-ready tables.
+
+```
+Raw Data (loaded by ingestion tools) → dbt transforms → Analytics-ready tables
+```
+
+## Project Structure
+
+```
+my_dbt_project/
+├── dbt_project.yml
+├── models/
+│   ├── staging/
+│   │   ├── stg_orders.sql
+│   │   └── stg_customers.sql
+│   ├── intermediate/
+│   │   └── int_orders_enriched.sql
+│   └── marts/
+│       ├── fct_orders.sql
+│       └── dim_customers.sql
+├── tests/
+├── macros/
+└── seeds/
+```
+
+## Your First dbt Model
+
+A model is simply a SQL SELECT statement saved as a `.sql` file.
+
+```sql
+-- models/staging/stg_orders.sql
+SELECT
+    id AS order_id,
+    user_id AS customer_id,
+    CAST(amount AS DECIMAL(10,2)) AS amount,
+    CAST(created_at AS DATE) AS order_date,
+    status
+FROM {{ source('raw', 'orders') }}
+WHERE status != 'cancelled'
+```
+
+## Running dbt
+
+```bash
+# Run all models
+dbt run
+
+# Run specific models
+dbt run --select stg_orders
+
+# Run all models downstream of staging
+dbt run --select staging+
+
+# Test all models
+dbt test
+
+# Generate documentation
+dbt docs generate
+dbt docs serve
+```
+
+## Materializations
+
+- **view**: Creates a SQL view (default, no data stored)
+- **table**: Creates a physical table (full refresh each run)
+- **incremental**: Appends or merges only new/changed data
+- **ephemeral**: Not materialized — inlined as a CTE
+
+> **Why dbt?** Version control your SQL, test your data automatically, generate documentation with lineage graphs, and bring software engineering best practices (CI/CD, code review, modularity) to analytics.

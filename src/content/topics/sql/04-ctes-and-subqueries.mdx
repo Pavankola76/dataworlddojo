@@ -1,0 +1,54 @@
+---
+title: "CTEs and Subqueries"
+description: "Master Common Table Expressions (WITH clause) and nested Subqueries for readable, modular SQL."
+order: 4
+---
+
+As your queries grow more complex, you need ways to break them down into readable chunks. Common Table Expressions (CTEs) and Subqueries are the primary tools for this in SQL.
+
+## Subqueries
+
+A subquery is a query nested inside another query.
+
+```sql
+SELECT employee_name, salary
+FROM employees
+WHERE salary > (
+    SELECT AVG(salary) 
+    FROM employees
+);
+```
+
+While useful, deeply nested subqueries can become notoriously difficult to read or debug.
+
+## Common Table Expressions (CTEs)
+
+CTEs, defined using the `WITH` clause, allow you to name a temporary result set and reference it later. They are generally preferred over subqueries for readability.
+
+```sql
+WITH DepartmentAverages AS (
+    SELECT department_id, AVG(salary) as avg_salary
+    FROM employees
+    GROUP BY department_id
+)
+SELECT e.employee_name, e.salary, d.avg_salary
+FROM employees e
+JOIN DepartmentAverages d ON e.department_id = d.department_id
+WHERE e.salary > d.avg_salary;
+```
+
+### Multiple CTEs
+
+You can define multiple CTEs in a single query by separating them with a comma.
+
+```sql
+WITH HighEarners AS (
+    SELECT * FROM employees WHERE salary > 100000
+),
+BonusEligible AS (
+    SELECT * FROM HighEarners WHERE performance_rating = 'A'
+)
+SELECT * FROM BonusEligible;
+```
+
+CTEs make your SQL modular and self-documenting. Use them liberally in complex data engineering pipelines!

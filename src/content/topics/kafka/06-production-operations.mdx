@@ -1,0 +1,69 @@
+---
+title: "Kafka in Production — Operations & Monitoring"
+description: "Learn best practices for running Kafka in production, including monitoring, tuning, and troubleshooting."
+order: 6
+---
+
+Running Kafka in production requires careful attention to configuration, monitoring, and capacity planning.
+
+## Essential Kafka Configurations
+
+```properties
+# Broker settings
+num.partitions=6
+default.replication.factor=3
+min.insync.replicas=2
+
+# Retention
+log.retention.hours=168          # 7 days
+log.retention.bytes=-1           # no size limit
+log.segment.bytes=1073741824     # 1 GB segments
+
+# Producer settings
+acks=all                         # wait for all replicas
+retries=3
+enable.idempotence=true          # exactly-once semantics
+```
+
+## Key Metrics to Monitor
+
+**Broker Metrics**:
+- `UnderReplicatedPartitions` — should be 0; non-zero means data loss risk
+- `ActiveControllerCount` — exactly 1 broker should be the controller
+- `OfflinePartitionsCount` — should be 0
+- `RequestHandlerAvgIdlePercent` — below 0.3 means broker is overloaded
+
+**Producer Metrics**:
+- `record-send-rate` — messages per second
+- `record-error-rate` — failed sends
+- `request-latency-avg` — round-trip time
+
+**Consumer Metrics**:
+- `consumer-lag` — most critical metric; shows how far behind the consumer is
+- `records-consumed-rate` — throughput
+
+## Monitoring Consumer Lag
+
+```bash
+# Check consumer group lag
+kafka-consumer-groups.sh \
+  --bootstrap-server localhost:9092 \
+  --group order-processor \
+  --describe
+
+# Output:
+# TOPIC    PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG
+# orders   0          15000           15050            50
+# orders   1          14500           14500            0
+# orders   2          13000           15000            2000  ← problem!
+```
+
+## Common Issues
+
+**Consumer lag growing**: Consumer cannot keep up. Solutions — add more partitions and consumers, optimize processing logic, or increase consumer `max.poll.records`.
+
+**Broker disk full**: Reduce retention period, add brokers, or enable topic-level retention overrides.
+
+**Rebalancing storms**: Frequent consumer group rebalances. Increase `session.timeout.ms` and `heartbeat.interval.ms`.
+
+> **Managed Alternatives**: AWS MSK, Confluent Cloud, and Redpanda offer managed Kafka services that handle operations for you. Consider these for teams without dedicated Kafka expertise.

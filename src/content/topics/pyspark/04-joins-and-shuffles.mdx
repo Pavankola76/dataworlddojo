@@ -1,0 +1,41 @@
+---
+title: "Joins & Data Shuffles"
+description: "Understand the physics of Spark joining and the performance cost of data shuffling."
+order: 4
+---
+
+Joining data is one of the most common—and most expensive—operations in distributed computing.
+
+## Shuffles Explained
+
+When you `JOIN`, `GROUP BY`, or `DISTINCT` in Spark, data often needs to be reorganized across the cluster map so that matching keys end up on the same worker node. This massive network transfer of data is called a **Shuffle**.
+
+Shuffles are the #1 cause of slow PySpark jobs. They require network IO, memory, and often disk IO.
+
+```python
+# A typical shuffle-inducing operation
+df_large.join(df_medium, "customer_id").groupBy("country").count().show()
+```
+
+## The SortMerge Join
+
+By default, for large datasets, Spark uses a `SortMergeJoin`.
+1. It partitions both datasets by the join key.
+2. It sorts both datasets.
+3. It iterates over both sorted datasets, finding matching keys.
+
+This is robust but extremely expensive due to the massive shuffle phase.
+
+## The Broadcast Hash Join
+
+If one table is small enough to fit into memory (typically < 10MB), you can **Broadcast** it.
+
+A Broadcast join skips the shuffle entirely! Spark sends the small table to all executors, which keep it in a Hash Map.
+
+```python
+from pyspark.sql.functions import broadcast
+
+enriched_df = df_massive_sales.join(broadcast(df_small_dim_products), "product_id")
+```
+
+Always broadcast dimension tables when joining against massive fact tables!

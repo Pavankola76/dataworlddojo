@@ -1,0 +1,71 @@
+---
+title: "Snowflake Data Sharing & Governance"
+description: "Share data across accounts securely and implement role-based access control."
+order: 5
+---
+
+Snowflake's data sharing allows you to share live data with other Snowflake accounts without copying or moving data.
+
+## Secure Data Sharing
+
+```sql
+-- Provider: create a share
+CREATE SHARE revenue_share;
+GRANT USAGE ON DATABASE analytics TO SHARE revenue_share;
+GRANT USAGE ON SCHEMA analytics.curated TO SHARE revenue_share;
+GRANT SELECT ON TABLE analytics.curated.revenue_summary TO SHARE revenue_share;
+
+-- Add consumer account
+ALTER SHARE revenue_share ADD ACCOUNTS = 'partner_account_id';
+
+-- Consumer: create a database from the share
+CREATE DATABASE partner_revenue FROM SHARE provider_account.revenue_share;
+SELECT * FROM partner_revenue.curated.revenue_summary;
+```
+
+## Role-Based Access Control
+
+```sql
+-- Create roles hierarchy
+CREATE ROLE data_analyst;
+CREATE ROLE data_engineer;
+CREATE ROLE data_admin;
+
+GRANT ROLE data_analyst TO ROLE data_engineer;
+GRANT ROLE data_engineer TO ROLE data_admin;
+
+-- Grant permissions
+GRANT USAGE ON WAREHOUSE analytics_wh TO ROLE data_analyst;
+GRANT USAGE ON DATABASE analytics TO ROLE data_analyst;
+GRANT SELECT ON ALL TABLES IN SCHEMA analytics.curated TO ROLE data_analyst;
+
+-- Engineers can also write to staging
+GRANT INSERT, UPDATE ON ALL TABLES IN SCHEMA analytics.staging TO ROLE data_engineer;
+```
+
+## Dynamic Data Masking
+
+```sql
+CREATE MASKING POLICY email_mask AS (val STRING)
+RETURNS STRING ->
+    CASE
+        WHEN CURRENT_ROLE() IN ('DATA_ADMIN', 'DATA_ENGINEER')
+        THEN val
+        ELSE REGEXP_REPLACE(val, '.+@', '***@')
+    END;
+
+ALTER TABLE customers MODIFY COLUMN email SET MASKING POLICY email_mask;
+```
+
+## Row Access Policies
+
+```sql
+CREATE ROW ACCESS POLICY region_filter AS (region_val VARCHAR)
+RETURNS BOOLEAN ->
+    CURRENT_ROLE() = 'DATA_ADMIN'
+    OR region_val = CURRENT_SESSION():region;
+
+ALTER TABLE sales ADD ROW ACCESS POLICY region_filter ON (region);
+```
+
+> **Governance Best Practice**: Follow the principle of least privilege. Start with minimal access and grant additional permissions as needed. Use masking policies for PII columns by default.

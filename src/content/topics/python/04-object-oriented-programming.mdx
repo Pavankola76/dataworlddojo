@@ -1,0 +1,58 @@
+---
+title: "Object-Oriented Programming"
+description: "Why classes matter for building modular data pipelines."
+order: 4
+---
+
+While simple scripts are fine for ad-hoc analysis, production data engineering pipelines require structure. Object-Oriented Programming (OOP) is the standard architectural pattern.
+
+## Classes and Methods
+
+A class is a blueprint for an object. In a data pipeline, you might have an `Extractor` class that fetches data and a `Transformer` class that cleans it.
+
+```python
+class DataPipeline:
+    def __init__(self, source_path, dest_path):
+        self.source = source_path
+        self.dest = dest_path
+
+    def run_pipeline(self):
+        data = self.read_data()
+        clean_data = self.clean_data(data)
+        self.write_data(clean_data)
+
+    def read_data(self):
+        print(f"Reading from {self.source}")
+        return [{"id": 1, "value": None}]
+
+    def clean_data(self, data):
+        # Remove nulls
+        return [row for row in data if row.get("value") is not None]
+
+    def write_data(self, data):
+        print(f"Writing clean data to {self.dest}")
+
+# Instantiate and run
+pipeline = DataPipeline("s3://raw", "s3://clean")
+pipeline.run_pipeline()
+```
+
+## Inheritance
+
+Inheritance allows you to create specialized versions of base classes without repeating code.
+
+```python
+class DatabaseConnector:
+    def connect(self):
+        pass
+
+class PostgresConnector(DatabaseConnector):
+    def connect(self):
+        print("Connecting to PostgreSQL via psycopg2")
+
+class SnowflakeConnector(DatabaseConnector):
+    def connect(self):
+        print("Connecting to Snowflake via snowflake-connector-python")
+```
+
+Using OOP ensures your data pipelines are testable, modular, and maintainable.

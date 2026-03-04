@@ -1,0 +1,94 @@
+---
+title: "Provisioning a Complete Data Platform with Terraform"
+description: "Deploy a production-ready data platform with Terraform — S3, Glue, Redshift, Airflow, and monitoring."
+order: 4
+---
+
+This lesson brings everything together into a complete, production-grade data platform deployment.
+
+## Architecture
+
+```
+VPC + Subnets
+├── S3 (Raw, Curated, Gold buckets)
+├── Glue (Crawlers, ETL Jobs, Data Catalog)
+├── Redshift Serverless (Data Warehouse)
+├── MWAA (Managed Airflow)
+├── IAM (Roles and Policies)
+└── CloudWatch (Monitoring and Alerts)
+```
+
+## VPC for Data Platform
+
+```hcl
+module "vpc" {
+  source  = "terraform-aws-modules/vpc/aws"
+  version = "5.1.0"
+
+  name = "data-platform-vpc"
+  cidr = "10.0.0.0/16"
+
+  azs             = ["us-east-1a", "us-east-1b"]
+  private_subnets = ["10.0.1.0/24", "10.0.2.0/24"]
+  public_subnets  = ["10.0.101.0/24", "10.0.102.0/24"]
+
+  enable_nat_gateway = true
+  single_nat_gateway = true
+
+  tags = { Environment = var.environment }
+}
+```
+
+## Redshift Serverless
+
+```hcl
+resource "aws_redshiftserverless_namespace" "analytics" {
+  namespace_name      = "analytics"
+  admin_username      = "admin"
+  admin_user_password = var.redshift_password
+  db_name             = "warehouse"
+}
+
+resource "aws_redshiftserverless_workgroup" "analytics" {
+  namespace_name = aws_redshiftserverless_namespace.analytics.namespace_name
+  workgroup_name = "analytics-workgroup"
+  base_capacity  = 32  # RPUs
+
+  subnet_ids         = module.vpc.private_subnets
+  security_group_ids = [aws_security_group.redshift_sg.id]
+}
+```
+
+## CloudWatch Alerts
+
+```hcl
+resource "aws_cloudwatch_metric_alarm" "glue_job_failure" {
+  alarm_name          = "glue-etl-failure"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 1
+  metric_name         = "glue.driver.aggregate.numFailedTasks"
+  namespace           = "Glue"
+  period              = 300
+  statistic           = "Sum"
+  threshold           = 0
+  alarm_actions       = [aws_sns_topic.data_alerts.arn]
+}
+
+resource "aws_sns_topic" "data_alerts" {
+  name = "data-pipeline-alerts"
+}
+```
+
+## Applying Per Environment
+
+```bash
+# Dev environment
+terraform workspace new dev
+terraform apply -var-file=environments/dev.tfvars
+
+# Production
+terraform workspace new prod
+terraform apply -var-file=environments/prod.tfvars
+```
+
+> **Cost Control**: Always use Terraform to set auto-suspend on Redshift Serverless, auto-stop on EMR clusters, and S3 lifecycle policies. Unmanaged resources are the primary source of cloud cost overruns.

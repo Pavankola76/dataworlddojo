@@ -1,0 +1,87 @@
+---
+title: "Sources, Refs & the DAG"
+description: "Use sources and refs to build a dependency graph that dbt manages automatically."
+order: 2
+---
+
+The `ref()` and `source()` functions are what make dbt powerful. They create a dependency graph (DAG) that dbt uses to run models in the correct order.
+
+## Sources — Declaring Raw Tables
+
+```yaml
+# models/staging/_sources.yml
+version: 2
+
+sources:
+  - name: raw
+    database: analytics
+    schema: raw_data
+    tables:
+      - name: orders
+        description: "Raw orders from the transactional database"
+        loaded_at_field: _loaded_at
+        freshness:
+          warn_after: {count: 12, period: hour}
+          error_after: {count: 24, period: hour}
+      - name: customers
+        description: "Raw customer records"
+```
+
+```sql
+-- Reference a source in your model
+SELECT * FROM {{ source('raw', 'orders') }}
+```
+
+## Refs — Referencing Other Models
+
+```sql
+-- models/intermediate/int_orders_enriched.sql
+SELECT
+    o.order_id,
+    o.amount,
+    o.order_date,
+    c.customer_name,
+    c.region
+FROM {{ ref('stg_orders') }} o
+LEFT JOIN {{ ref('stg_customers') }} c
+    ON o.customer_id = c.customer_id
+```
+
+dbt automatically:
+- Builds `stg_orders` and `stg_customers` before `int_orders_enriched`
+- Generates a visual lineage graph
+- Knows which downstream models to rebuild if a source changes
+
+## The DAG
+
+```
+source('raw', 'orders')     → stg_orders     → int_orders_enriched → fct_orders
+source('raw', 'customers')  → stg_customers  ↗                     → dim_customers
+```
+
+## Model Configuration
+
+```sql
+-- In the model file itself
+{{ config(
+    materialized='incremental',
+    unique_key='order_id',
+    schema='marts'
+) }}
+
+SELECT ...
+```
+
+```yaml
+# Or in dbt_project.yml for folder-level defaults
+models:
+  my_project:
+    staging:
+      materialized: view
+      schema: staging
+    marts:
+      materialized: table
+      schema: analytics
+```
+
+> **Convention**: Use `stg_` prefix for staging models, `int_` for intermediate, `fct_` for fact tables, and `dim_` for dimension tables. This makes the project navigable at a glance.

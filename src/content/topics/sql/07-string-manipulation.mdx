@@ -1,0 +1,60 @@
+---
+title: "String Manipulation"
+description: "Clean messy text data, extract patterns, and format outputs directly in SQL."
+order: 7
+---
+
+Real-world text data is messy. You will often encounter inconsistent casing, trailing whitespace, and combined fields that need to be parsed.
+
+## Concatenation & Substrings
+
+Combining or splitting strings is a fundamental operation.
+
+```sql
+-- Concatenation
+SELECT 
+    first_name || ' ' || last_name AS full_name
+FROM users;
+
+-- Substring
+SELECT 
+    email,
+    SUBSTRING(email FROM POSITION('@' IN email) + 1) AS email_domain
+FROM users;
+```
+
+## Cleaning Whitespace & Formatting
+
+Trailing spaces and inconsistent casing are common sources of errors in `JOIN`s or aggregations.
+
+```sql
+SELECT 
+    TRIM(LOWER(product_category)) AS clean_category,
+    UPPER(country_code) AS country
+FROM products;
+```
+
+## Regular Expressions (Regex)
+
+Advanced SQL dialects (like PostgreSQL or Snowflake) support powerful Regex functions to extract or match complex patterns.
+
+```sql
+-- PostgreSQL Example: Extracting numbers from a mixed text field
+SELECT 
+    raw_address,
+    SUBSTRING(raw_address FROM '[0-9]+') AS street_number
+FROM addresses;
+```
+
+## COALESCE for NULL Handling
+
+When cleaning data, you often want to provide a default value if a string is missing (`NULL`).
+
+```sql
+SELECT 
+    order_id,
+    COALESCE(shipping_notes, 'No notes provided') AS sanitized_notes
+FROM orders;
+```
+
+Cleaning data directly in the database is often faster and more efficient than doing it downstream in Python or BI tools.

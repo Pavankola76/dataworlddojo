@@ -1,0 +1,55 @@
+---
+title: "AWS Fundamentals for Data Engineers"
+description: "Understand core AWS services, IAM, and the building blocks of cloud data architecture."
+order: 1
+---
+
+AWS is the leading cloud platform for data engineering. Understanding its core services is essential for building scalable data pipelines.
+
+## Core Services for Data Engineering
+
+**Compute**: EC2 (virtual machines), Lambda (serverless), EMR (managed Spark/Hadoop)
+
+**Storage**: S3 (object storage — data lake foundation), EBS (block storage), EFS (file system)
+
+**Databases**: RDS (managed relational), DynamoDB (NoSQL), Redshift (data warehouse)
+
+**Integration**: Glue (ETL), Kinesis (streaming), Step Functions (orchestration)
+
+## S3 — The Data Lake Foundation
+
+```python
+import boto3
+
+s3 = boto3.client("s3")
+
+# Upload a file
+s3.upload_file("data.parquet", "my-data-lake", "raw/events/2024/03/15/data.parquet")
+
+# List objects with a prefix
+response = s3.list_objects_v2(Bucket="my-data-lake", Prefix="raw/events/2024/03/")
+for obj in response.get("Contents", []):
+    print(f"{obj['Key']} - {obj['Size']} bytes")
+```
+
+## IAM — Identity and Access Management
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [{
+    "Effect": "Allow",
+    "Action": ["s3:GetObject", "s3:PutObject"],
+    "Resource": "arn:aws:s3:::my-data-lake/raw/*"
+  }]
+}
+```
+
+## S3 Storage Classes
+
+- **S3 Standard**: Frequently accessed data (hot tier)
+- **S3 Infrequent Access**: Accessed less than once a month
+- **S3 Glacier**: Archive storage, retrieval takes minutes to hours
+- **S3 Intelligent-Tiering**: Automatically moves data between tiers
+
+> **Cost Tip**: Use S3 Lifecycle Policies to automatically move older data to cheaper tiers. Raw data older than 90 days can go to Glacier, saving up to 85% on storage costs.

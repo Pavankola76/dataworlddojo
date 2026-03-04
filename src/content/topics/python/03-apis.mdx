@@ -1,0 +1,38 @@
+---
+title: "Working with APIs"
+description: "How to extract data from REST APIs using Python's requests library."
+order: 3
+---
+
+Data extraction from APIs is a core ELT task. The `requests` library is the standard tool.
+
+## Basic GET Request
+```python
+import requests
+
+response = requests.get("https://api.github.com/users/octocat")
+
+if response.status_code == 200:
+    data = response.json()
+    print(data["login"])
+else:
+    print(f"Failed to fetch data: {response.status_code}")
+```
+
+## Handling Pagination
+APIs usually don't return all data at once. You must follow pagination links or offset parameters.
+
+```python
+url = "https://api.example.com/data"
+params = {"page": 1, "limit": 100}
+
+while True:
+    response = requests.get(url, params=params).json()
+    results = response.get("data", [])
+    if not results:
+        break
+    
+    # Process results here...
+    
+    params["page"] += 1
+```

@@ -1,0 +1,83 @@
+---
+title: "Spark Performance Tuning on Databricks"
+description: "Optimize Spark jobs on Databricks with partitioning, caching, adaptive query execution, and Z-ordering."
+order: 5
+---
+
+Performance tuning on Databricks combines Spark optimization fundamentals with Delta Lake-specific techniques.
+
+## Adaptive Query Execution (AQE)
+
+AQE automatically optimizes queries at runtime. It is enabled by default in Databricks.
+
+```python
+# AQE handles these automatically:
+# - Coalescing shuffle partitions (reduces small files)
+# - Converting sort-merge joins to broadcast joins
+# - Skew join optimization
+
+spark.conf.set("spark.sql.adaptive.enabled", "true")  # default: true
+spark.conf.set("spark.sql.adaptive.coalescePartitions.enabled", "true")
+```
+
+## Z-Ordering — Multi-Dimensional Clustering
+
+Z-ordering co-locates related data in the same files, dramatically reducing data scanned for filtered queries.
+
+```sql
+-- Z-order by commonly filtered columns
+OPTIMIZE gold.daily_metrics ZORDER BY (region, event_date);
+
+-- After Z-ordering, this query skips 90%+ of files:
+SELECT * FROM gold.daily_metrics
+WHERE region = 'US-East' AND event_date >= '2024-01-01';
+```
+
+## Data Compaction
+
+Small files kill performance. Compact them regularly.
+
+```sql
+-- Compact small files into larger ones
+OPTIMIZE silver.events;
+
+-- Remove old file versions (vacuum)
+VACUUM silver.events RETAIN 168 HOURS;  -- 7 days
+```
+
+## Caching
+
+```python
+# Cache a frequently-used table in memory
+spark.sql("CACHE TABLE silver.events")
+
+# Or programmatically
+df = spark.table("silver.events")
+df.cache()
+df.count()  # triggers caching
+```
+
+## Broadcast Joins
+
+```python
+from pyspark.sql.functions import broadcast
+
+# Force broadcast for small dimension tables
+result = large_fact_df.join(
+    broadcast(small_dim_df),
+    "customer_id"
+)
+```
+
+## Monitoring Performance
+
+```sql
+-- Check table stats
+DESCRIBE DETAIL silver.events;
+-- Shows: numFiles, sizeInBytes, numPartitions
+
+-- Check file sizes
+DESCRIBE HISTORY silver.events;
+```
+
+> **Rule of Thumb**: Target file sizes of 128 MB - 1 GB for optimal read performance. Run `OPTIMIZE` daily on active tables and `VACUUM` weekly.

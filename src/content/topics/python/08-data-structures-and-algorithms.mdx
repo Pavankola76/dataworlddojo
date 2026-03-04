@@ -1,0 +1,40 @@
+---
+title: "Data Structures & Algorithms"
+description: "The foundations of writing optimized Python code."
+order: 8
+---
+
+To clear technical interviews at top-tier companies, knowing APIs isn't enough. You must understand the underlying Data Structures and Algorithms (DSA).
+
+## Time Complexity (Big-O Notation)
+
+Big-O notation describes how the runtime or memory requirements of your code scale as the size of the input dataset grows.
+
+- **O(1) Constant:** Using a key to look up a value in a dictionary.
+- **O(log N) Logarithmic:** Binary searching a sorted list.
+- **O(N) Linear:** Iterating through a list with a `for` loop.
+- **O(N^2) Quadratic:** Nested `for` loops (a performance killer).
+
+## Key Data Structures
+
+1. **Lists (Arrays):** Excellent for ordered data where you need to append elements or iterate over them entirely. Terrible for searching (`O(N)`).
+2. **Dictionaries (Hash Maps):** The undisputed king of data structures. Key lookups are `O(1)` constant time. If you need to repeatedly check if an element exists, convert your list to a set or dictionary first!
+3. **Sets:** Like dictionaries, but only keys (`O(1)` lookup). Perfect for deduplication or intersection logic.
+4. **Queues & Stacks:** Useful for breadth-first or depth-first graph traversal problems. Use the `collections.deque` module for an optimized double-ended queue.
+
+```python
+# Example: Finding duplicates efficiently
+user_ids = [101, 102, 103, 101, 105, 102]
+seen = set()
+duplicates = set()
+
+for uid in user_ids:
+    if uid in seen: # O(1) lookup!
+        duplicates.add(uid)
+    else:
+        seen.add(uid)
+
+print(f"Duplicates: {duplicates}")
+```
+
+Understanding Big-O separates developers who write code that breaks in production from those who write code that scales infinitely.

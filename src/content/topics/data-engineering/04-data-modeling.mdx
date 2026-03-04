@@ -1,0 +1,70 @@
+---
+title: "Data Modeling — Star Schema & Dimensional Design"
+description: "Design analytical data models using star schemas, snowflake schemas, and dimensional modeling."
+order: 4
+---
+
+Data modeling is how you organize data for efficient querying. The wrong model turns 1-second queries into 10-minute nightmares.
+
+## Star Schema
+
+The most common analytical data model. A central **fact table** surrounded by **dimension tables**.
+
+```sql
+-- Fact table: measurable events (orders, clicks, transactions)
+CREATE TABLE fact_orders (
+    order_key       BIGINT PRIMARY KEY,
+    customer_key    INT REFERENCES dim_customers(customer_key),
+    product_key     INT REFERENCES dim_products(product_key),
+    date_key        INT REFERENCES dim_date(date_key),
+    quantity        INT,
+    amount          DECIMAL(10,2),
+    discount        DECIMAL(10,2)
+);
+
+-- Dimension table: descriptive attributes
+CREATE TABLE dim_customers (
+    customer_key    INT PRIMARY KEY,
+    customer_id     VARCHAR(50),
+    customer_name   VARCHAR(200),
+    segment         VARCHAR(50),
+    region          VARCHAR(100),
+    signup_date     DATE
+);
+
+CREATE TABLE dim_date (
+    date_key        INT PRIMARY KEY,
+    full_date       DATE,
+    year            INT,
+    quarter         INT,
+    month           INT,
+    day_of_week     VARCHAR(10),
+    is_weekend      BOOLEAN
+);
+```
+
+## Star vs Snowflake Schema
+
+**Star Schema**: Dimensions are denormalized (flat). Simpler queries, better performance.
+
+**Snowflake Schema**: Dimensions are normalized into sub-dimensions. Saves storage but requires more joins.
+
+For analytics, star schema is almost always preferred because BI tools and SQL engines are optimized for it.
+
+## Fact Table Types
+
+- **Transaction facts**: One row per event (orders, clicks)
+- **Periodic snapshot facts**: One row per time period (daily inventory levels)
+- **Accumulating snapshot facts**: One row per lifecycle (order: placed → shipped → delivered)
+
+## Grain
+
+The grain defines what a single row in the fact table represents. Always define it explicitly.
+
+```
+Grain: One row per order line item per day
+Grain: One row per customer per month
+Grain: One row per page view event
+```
+
+> **Interview Tip**: "What is the grain of this fact table?" is one of the most common data modeling interview questions. Always be able to state it clearly.

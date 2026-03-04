@@ -1,0 +1,68 @@
+---
+title: "Introduction to Pandas & NumPy"
+description: "Understand the foundational data manipulation libraries in the Python data ecosystem."
+order: 1
+---
+
+Pandas and NumPy are the backbone of data manipulation in Python. While NumPy provides high-performance array operations, Pandas builds on top of it with labeled data structures that make working with tabular data intuitive.
+
+## NumPy Fundamentals
+
+NumPy's `ndarray` is a fixed-type, contiguous memory block that makes vectorized operations blazing fast compared to native Python lists.
+
+```python
+import numpy as np
+
+# Create arrays
+arr = np.array([10, 20, 30, 40, 50])
+matrix = np.arange(12).reshape(3, 4)
+
+# Vectorized operations (no loops needed)
+result = arr * 2 + 10
+print(result)  # [30 50 70 90 110]
+
+# Boolean masking
+filtered = arr[arr > 25]
+print(filtered)  # [30 40 50]
+```
+
+## Pandas Series and DataFrame
+
+A **Series** is a one-dimensional labeled array. A **DataFrame** is a two-dimensional table with labeled axes (rows and columns).
+
+```python
+import pandas as pd
+
+# Create a DataFrame from a dictionary
+df = pd.DataFrame({
+    "employee_id": [101, 102, 103, 104],
+    "name": ["Alice", "Bob", "Charlie", "Diana"],
+    "department": ["Engineering", "Marketing", "Engineering", "Sales"],
+    "salary": [120000, 95000, 115000, 105000]
+})
+
+print(df.dtypes)
+print(df.shape)   # (4, 4)
+print(df.head(2))
+```
+
+## Reading Data
+
+Pandas can read virtually any tabular format — CSV, Parquet, JSON, Excel, SQL databases, and more.
+
+```python
+# CSV
+df_csv = pd.read_csv("data/employees.csv")
+
+# Parquet (columnar, much faster for analytics)
+df_parquet = pd.read_parquet("data/events.parquet")
+
+# SQL query directly into a DataFrame
+from sqlalchemy import create_engine
+engine = create_engine("postgresql://user:pass@localhost/mydb")
+df_sql = pd.read_sql("SELECT * FROM orders WHERE amount > 100", engine)
+```
+
+> **Pro Tip**: For large CSV files, use `dtype` parameter to explicitly set column types and `usecols` to load only the columns you need. This can reduce memory usage by 50-80%.
+
+In the next lesson, we will explore filtering, selecting, and transforming data with Pandas.

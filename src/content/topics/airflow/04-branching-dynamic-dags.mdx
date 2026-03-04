@@ -1,0 +1,73 @@
+---
+title: "Branching, Triggers & Dynamic DAGs"
+description: "Build complex DAG logic with branching, trigger rules, and dynamically generated tasks."
+order: 4
+---
+
+Real pipelines need conditional logic — run different paths based on data conditions, skip tasks, or generate tasks dynamically.
+
+## Branching
+
+```python
+from airflow.operators.python import BranchPythonOperator
+
+def choose_path(**context):
+    day = context["ds"]
+    if day.endswith("-01"):  # first of month
+        return "full_refresh"
+    return "incremental_load"
+
+branch = BranchPythonOperator(
+    task_id="choose_load_strategy",
+    python_callable=choose_path
+)
+
+full_refresh = BashOperator(task_id="full_refresh", bash_command="echo full")
+incremental = BashOperator(task_id="incremental_load", bash_command="echo incremental")
+
+branch >> [full_refresh, incremental]
+```
+
+## Trigger Rules
+
+By default, a task runs only when ALL upstream tasks succeed. Override this with trigger rules.
+
+```python
+from airflow.utils.trigger_rule import TriggerRule
+
+cleanup = PythonOperator(
+    task_id="cleanup_temp_files",
+    python_callable=cleanup_function,
+    trigger_rule=TriggerRule.ALL_DONE  # runs even if upstream failed
+)
+
+# Other trigger rules:
+# ALL_SUCCESS (default), ALL_FAILED, ONE_SUCCESS, ONE_FAILED
+# NONE_FAILED, NONE_SKIPPED, ALL_DONE
+```
+
+## Dynamic Task Mapping (Airflow 2.3+)
+
+Generate tasks dynamically at runtime based on data.
+
+```python
+@dag(schedule="@daily", start_date=datetime(2024, 1, 1), catchup=False)
+def dynamic_pipeline():
+
+    @task
+    def get_tables():
+        return ["orders", "customers", "products", "inventory"]
+
+    @task
+    def process_table(table_name: str):
+        print(f"Processing table: {table_name}")
+
+    tables = get_tables()
+    process_table.expand(table_name=tables)
+
+dynamic_pipeline()
+```
+
+This creates 4 parallel `process_table` tasks at runtime — one for each table.
+
+> **Pro Tip**: Dynamic task mapping is the recommended replacement for generating tasks in a Python loop. It provides better parallelism control and cleaner task graphs.

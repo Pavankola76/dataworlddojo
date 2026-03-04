@@ -1,0 +1,69 @@
+---
+title: "XComs, Variables & Templating"
+description: "Pass data between tasks, manage configuration, and use Jinja templating in Airflow."
+order: 3
+---
+
+Airflow tasks are isolated processes. XComs (cross-communications) let them share small amounts of data.
+
+## XComs — Passing Data Between Tasks
+
+```python
+from airflow.decorators import dag, task
+
+@dag(schedule="@daily", start_date=datetime(2024, 1, 1), catchup=False)
+def xcom_example():
+
+    @task
+    def extract():
+        # Return value is automatically pushed as XCom
+        return {"row_count": 5000, "file": "s3://bucket/data.parquet"}
+
+    @task
+    def validate(metadata: dict):
+        if metadata["row_count"] < 100:
+            raise ValueError("Too few rows — possible source issue")
+        return metadata
+
+    @task
+    def load(metadata: dict):
+        print(f"Loading {metadata['row_count']} rows from {metadata['file']}")
+
+    data = extract()
+    validated = validate(data)
+    load(validated)
+
+xcom_example()
+```
+
+## Jinja Templating
+
+Airflow renders templates at execution time, giving you access to runtime context.
+
+```python
+BashOperator(
+    task_id="process_partition",
+    bash_command="python etl.py --date {{ ds }} --prev {{ prev_ds }}"
+)
+
+# Common template variables:
+# {{ ds }}            → 2024-03-15 (execution date)
+# {{ ds_nodash }}     → 20240315
+# {{ prev_ds }}       → 2024-03-14
+# {{ data_interval_start }} → start of the current interval
+# {{ data_interval_end }}   → end of the current interval
+```
+
+## Airflow Variables and Connections
+
+```python
+from airflow.models import Variable
+
+# Set via UI or CLI
+# airflow variables set env "production"
+
+env = Variable.get("env")
+config = Variable.get("pipeline_config", deserialize_json=True)
+```
+
+> **XCom Warning**: XComs are stored in Airflow's metadata database. Never push large data (DataFrames, files) via XCom. Instead, push file paths or S3 keys and let the next task read from there.

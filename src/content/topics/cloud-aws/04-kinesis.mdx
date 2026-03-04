@@ -1,0 +1,78 @@
+---
+title: "AWS Kinesis — Real-Time Streaming"
+description: "Ingest and process real-time streaming data with Kinesis Data Streams and Firehose."
+order: 4
+---
+
+Amazon Kinesis is the AWS service for real-time data streaming. It captures, processes, and delivers data with sub-second latency.
+
+## Kinesis Services
+
+**Kinesis Data Streams**: Low-latency streaming for custom applications. You manage consumers.
+
+**Kinesis Data Firehose**: Fully managed delivery to S3, Redshift, or Elasticsearch. Zero administration.
+
+**Kinesis Data Analytics**: Run SQL or Apache Flink on streaming data.
+
+## Producing to Kinesis Data Streams
+
+```python
+import boto3
+import json
+
+kinesis = boto3.client("kinesis", region_name="us-east-1")
+
+event = {
+    "user_id": "user_123",
+    "event_type": "page_view",
+    "page": "/products/laptop",
+    "timestamp": "2024-03-15T14:30:00Z"
+}
+
+kinesis.put_record(
+    StreamName="clickstream-events",
+    Data=json.dumps(event),
+    PartitionKey=event["user_id"]  # ensures ordering per user
+)
+```
+
+## Consuming from Kinesis
+
+```python
+import boto3
+import json
+
+kinesis = boto3.client("kinesis")
+
+# Get shard iterator
+response = kinesis.get_shard_iterator(
+    StreamName="clickstream-events",
+    ShardId="shardId-000000000000",
+    ShardIteratorType="LATEST"
+)
+shard_iterator = response["ShardIterator"]
+
+# Read records
+while True:
+    response = kinesis.get_records(ShardIterator=shard_iterator, Limit=100)
+    for record in response["Records"]:
+        data = json.loads(record["Data"])
+        print(f"Event: {data['event_type']} from {data['user_id']}")
+    shard_iterator = response["NextShardIterator"]
+```
+
+## Kinesis Firehose — Zero-Code Delivery
+
+Firehose automatically batches, compresses, and delivers data to S3 with no consumer code needed.
+
+```python
+firehose = boto3.client("firehose")
+
+firehose.put_record(
+    DeliveryStreamName="clickstream-to-s3",
+    Record={"Data": json.dumps(event) + "\n"}
+)
+# Data automatically appears in S3 as partitioned Parquet files
+```
+
+> **Kinesis vs Kafka**: Kinesis is simpler to operate (fully managed) but more expensive at scale. Kafka (via MSK) offers more flexibility and is cheaper for high-throughput workloads. Choose Kinesis for quick setup, Kafka/MSK for production-scale streaming.

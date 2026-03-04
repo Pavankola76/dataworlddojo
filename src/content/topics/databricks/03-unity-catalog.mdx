@@ -1,0 +1,60 @@
+---
+title: "Unity Catalog & Data Governance"
+description: "Manage data access, lineage, and governance across the Databricks platform with Unity Catalog."
+order: 3
+---
+
+Unity Catalog is Databricks' unified governance layer. It provides a three-level namespace, fine-grained access control, and data lineage tracking.
+
+## Three-Level Namespace
+
+```sql
+-- catalog.schema.table
+SELECT * FROM production.sales.orders;
+SELECT * FROM dev.staging.raw_events;
+
+-- Create catalog and schema
+CREATE CATALOG production;
+CREATE SCHEMA production.sales;
+CREATE TABLE production.sales.orders (
+    order_id INT,
+    customer_id INT,
+    amount DECIMAL(10,2)
+);
+```
+
+## Access Control
+
+```sql
+-- Grant read access to a group
+GRANT USAGE ON CATALOG production TO analysts;
+GRANT USAGE ON SCHEMA production.sales TO analysts;
+GRANT SELECT ON TABLE production.sales.orders TO analysts;
+
+-- Grant write access to engineers
+GRANT ALL PRIVILEGES ON SCHEMA production.staging TO data_engineers;
+```
+
+## Data Lineage
+
+Unity Catalog automatically tracks lineage — which tables were used to create other tables. This is visible in the Databricks UI and queryable via APIs.
+
+```
+bronze.raw_events → silver.events → gold.daily_metrics → Dashboard
+                                   → gold.customer_360 → ML Model
+```
+
+## External Tables
+
+Access data stored outside Databricks (S3, ADLS) through Unity Catalog.
+
+```sql
+CREATE EXTERNAL LOCATION my_s3_location
+    URL 's3://external-data-bucket/partner-data/'
+    WITH (STORAGE CREDENTIAL my_aws_credential);
+
+CREATE TABLE production.external.partner_orders
+    LOCATION 's3://external-data-bucket/partner-data/orders/';
+```
+
+> **Governance Principle**: Tag all tables with their data classification (public, internal, confidential, restricted). Use row-level and column-level security for sensitive data.

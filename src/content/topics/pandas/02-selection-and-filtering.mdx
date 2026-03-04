@@ -1,0 +1,77 @@
+---
+title: "Selecting, Filtering & Transforming Data"
+description: "Master the core operations for querying and modifying DataFrames."
+order: 2
+---
+
+Efficient data selection and filtering is the most fundamental Pandas skill for data engineering.
+
+## Column Selection
+
+```python
+import pandas as pd
+
+df = pd.DataFrame({
+    "order_id": [1, 2, 3],
+    "customer": ["Alice", "Bob", "Charlie"],
+    "amount": [250, 180, 420],
+    "status": ["shipped", "pending", "shipped"]
+})
+
+# Single column (returns a Series)
+names = df["customer"]
+
+# Multiple columns (returns a DataFrame)
+subset = df[["customer", "amount"]]
+```
+
+## Row Filtering with Boolean Masks
+
+```python
+# Simple filter
+shipped = df[df["status"] == "shipped"]
+
+# Multiple conditions (use & for AND, | for OR)
+high_value_shipped = df[(df["amount"] > 200) & (df["status"] == "shipped")]
+
+# .isin() for membership checks
+target_customers = df[df["customer"].isin(["Alice", "Charlie"])]
+
+# .query() for SQL-like filtering
+result = df.query("amount > 200 and status == 'shipped'")
+```
+
+## loc vs iloc
+
+- **`loc`** — label-based indexing (uses row/column names)
+- **`iloc`** — integer position-based indexing
+
+```python
+# loc: by label
+df.loc[0, "customer"]          # "Alice"
+df.loc[0:1, ["customer", "amount"]]  # first 2 rows, 2 columns
+
+# iloc: by position
+df.iloc[0, 1]                  # "Alice"
+df.iloc[:2, 1:3]               # first 2 rows, columns at index 1-2
+```
+
+## Creating and Transforming Columns
+
+```python
+# New column from arithmetic
+df["amount_with_tax"] = df["amount"] * 1.08
+
+# Conditional column with np.where
+import numpy as np
+df["tier"] = np.where(df["amount"] > 300, "Premium", "Standard")
+
+# .apply() for complex logic
+df["customer_upper"] = df["customer"].apply(lambda x: x.upper())
+
+# .map() for value replacements
+status_map = {"shipped": "COMPLETE", "pending": "IN_PROGRESS"}
+df["status_label"] = df["status"].map(status_map)
+```
+
+> **Performance Tip**: Avoid `.apply()` with row-by-row operations on large DataFrames. Prefer vectorized operations or `.map()` which are 10-100x faster.

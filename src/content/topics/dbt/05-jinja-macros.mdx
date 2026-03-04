@@ -1,0 +1,90 @@
+---
+title: "Jinja, Macros & Packages"
+description: "Write reusable SQL with Jinja templating, custom macros, and community packages."
+order: 5
+---
+
+dbt uses Jinja templating to add logic, loops, and reusable macros to your SQL models. This is what makes dbt SQL truly programmable.
+
+## Jinja Basics in dbt
+
+```sql
+-- Conditional logic
+SELECT
+    order_id,
+    amount,
+    {% if target.name == 'prod' %}
+        customer_email
+    {% else %}
+        MD5(customer_email) AS customer_email_hash
+    {% endif %}
+FROM {{ ref('stg_orders') }}
+```
+
+## Macros — Reusable SQL Functions
+
+```sql
+-- macros/cents_to_dollars.sql
+{% macro cents_to_dollars(column_name) %}
+    ROUND({{ column_name }} / 100.0, 2)
+{% endmacro %}
+
+-- Use in any model
+SELECT
+    order_id,
+    {{ cents_to_dollars('amount_cents') }} AS amount_usd
+FROM {{ ref('stg_orders') }}
+```
+
+## Generating SQL with Loops
+
+```sql
+-- macros/pivot_metrics.sql
+{% macro pivot_status(statuses) %}
+    {% for status in statuses %}
+        SUM(CASE WHEN status = '{{ status }}' THEN 1 ELSE 0 END) AS {{ status }}_count
+        {% if not loop.last %},{% endif %}
+    {% endfor %}
+{% endmacro %}
+
+-- Usage in a model
+SELECT
+    customer_id,
+    {{ pivot_status(['pending', 'shipped', 'delivered']) }}
+FROM {{ ref('stg_orders') }}
+GROUP BY customer_id
+```
+
+## Community Packages
+
+```yaml
+# packages.yml
+packages:
+  - package: dbt-labs/dbt_utils
+    version: "1.1.1"
+  - package: calogica/dbt_expectations
+    version: "0.10.1"
+  - package: dbt-labs/codegen
+    version: "0.12.1"
+```
+
+```bash
+dbt deps  # install packages
+```
+
+```sql
+-- Using dbt_utils
+SELECT * FROM {{ dbt_utils.star(ref('stg_orders'), except=['_loaded_at']) }}
+
+-- Generate surrogate keys
+{{ dbt_utils.generate_surrogate_key(['customer_id', 'order_date']) }} AS order_key
+
+-- Date spine for gap-filling
+{{ dbt_utils.date_spine(
+    datepart="day",
+    start_date="'2024-01-01'",
+    end_date="CURRENT_DATE"
+) }}
+```
+
+> **DRY Principle**: If you find yourself writing the same SQL logic in 3+ models, extract it into a macro. This makes maintenance easier and reduces bugs from copy-paste errors.

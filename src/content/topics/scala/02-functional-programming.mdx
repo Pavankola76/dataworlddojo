@@ -1,0 +1,75 @@
+---
+title: "Functional Programming in Scala"
+description: "Master map, flatMap, filter, reduce, and pattern matching — the building blocks of Spark transformations."
+order: 2
+---
+
+Scala's functional programming features map directly to Spark transformations. Understanding them in pure Scala makes writing efficient Spark code natural.
+
+## Higher-Order Functions
+
+Functions that take other functions as parameters or return functions.
+
+```scala
+val numbers = List(1, 2, 3, 4, 5)
+
+// map: transform each element
+val squared = numbers.map(x => x * x)     // List(1, 4, 9, 16, 25)
+
+// filter: keep elements matching a predicate
+val evens = numbers.filter(_ % 2 == 0)     // List(2, 4)
+
+// flatMap: map + flatten
+val nested = List(List(1, 2), List(3, 4))
+val flat = nested.flatMap(identity)        // List(1, 2, 3, 4)
+
+// reduce / fold
+val sum = numbers.reduce(_ + _)            // 15
+val product = numbers.foldLeft(1)(_ * _)   // 120
+```
+
+## Pattern Matching
+
+Scala's `match` is far more powerful than Java's `switch`. It is heavily used in Spark's Catalyst optimizer.
+
+```scala
+def classify(value: Any): String = value match {
+  case i: Int if i > 0    => "positive integer"
+  case i: Int              => "non-positive integer"
+  case s: String           => s"string: $s"
+  case _                   => "unknown type"
+}
+
+println(classify(42))       // "positive integer"
+println(classify("hello"))  // "string: hello"
+```
+
+## Case Classes
+
+Immutable data containers — perfect for representing records in data pipelines.
+
+```scala
+case class Employee(name: String, department: String, salary: Double)
+
+val alice = Employee("Alice", "Engineering", 120000)
+println(alice.name)  // "Alice"
+
+// Copy with modifications
+val promoted = alice.copy(salary = 140000)
+```
+
+## Option Type (Null Safety)
+
+Scala replaces `null` with the `Option` type to prevent NullPointerExceptions.
+
+```scala
+def findEmployee(id: Int): Option[String] = {
+  val db = Map(1 -> "Alice", 2 -> "Bob")
+  db.get(id)  // returns Some("Alice") or None
+}
+
+val result = findEmployee(1).getOrElse("Not Found")
+println(result)  // "Alice"
+```
+
+> **Spark Connection**: Every Spark transformation (`.map()`, `.filter()`, `.flatMap()`) is a direct application of these functional patterns. Case classes are used to define DataFrame schemas with Encoders.

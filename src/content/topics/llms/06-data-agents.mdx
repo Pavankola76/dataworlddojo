@@ -1,0 +1,93 @@
+---
+title: "Building LLM-Powered Data Agents"
+description: "Create autonomous agents that can reason about data, execute queries, and answer questions."
+order: 6
+---
+
+Data agents combine LLMs with tools to create systems that can autonomously explore, query, and analyze data.
+
+## Agent Architecture
+
+```
+User Question → LLM Reasoning → Tool Selection → Execute Tool
+→ Observe Result → Reason Again → Final Answer
+```
+
+## Building a Simple Data Agent with LangChain
+
+```python
+from langchain_openai import ChatOpenAI
+from langchain.agents import create_tool_calling_agent, AgentExecutor
+from langchain.tools import tool
+from langchain_core.prompts import ChatPromptTemplate
+
+llm = ChatOpenAI(model="gpt-4o", temperature=0)
+
+@tool
+def query_database(sql: str) -> str:
+    """Execute a SQL query against the analytics database and return results."""
+    # In production, connect to your actual database
+    import sqlite3
+    conn = sqlite3.connect("analytics.db")
+    result = conn.execute(sql).fetchall()
+    conn.close()
+    return str(result)
+
+@tool
+def get_table_schema(table_name: str) -> str:
+    """Get the schema (column names and types) for a database table."""
+    import sqlite3
+    conn = sqlite3.connect("analytics.db")
+    cursor = conn.execute(f"PRAGMA table_info({table_name})")
+    columns = cursor.fetchall()
+    conn.close()
+    return str(columns)
+
+tools = [query_database, get_table_schema]
+
+prompt = ChatPromptTemplate.from_messages([
+    ("system", "You are a data analyst. Use the tools to answer questions about our data."),
+    ("human", "{input}"),
+    ("placeholder", "{agent_scratchpad}")
+])
+
+agent = create_tool_calling_agent(llm, tools, prompt)
+executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
+
+result = executor.invoke({"input": "What were our top 5 products by revenue last quarter?"})
+print(result["output"])
+```
+
+## Multi-Step Reasoning
+
+The agent autonomously decides which tools to use and in what order:
+
+```
+User: "Compare our Q3 and Q4 revenue by region"
+
+Agent thinks: I need to first understand the schema
+→ Calls get_table_schema("orders")
+→ Observes columns: order_id, region, amount, order_date
+
+Agent thinks: Now I can write the comparison query  
+→ Calls query_database("SELECT region, ...")
+→ Observes results
+
+Agent: "Here's the Q3 vs Q4 revenue comparison by region..."
+```
+
+## Guardrails for Production
+
+```python
+# 1. SQL validation — never allow writes
+def validate_sql(sql: str) -> bool:
+    dangerous = ["DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "TRUNCATE"]
+    return not any(keyword in sql.upper() for keyword in dangerous)
+
+# 2. Rate limiting
+# 3. Query timeout
+# 4. Result size limits
+# 5. Audit logging of all queries
+```
+
+> **The Future**: Data agents are evolving toward fully autonomous data pipelines — systems that can detect data quality issues, investigate root causes, and even fix problems without human intervention.

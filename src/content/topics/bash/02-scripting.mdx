@@ -1,0 +1,103 @@
+---
+title: "Bash Scripting for Data Pipelines"
+description: "Write robust Bash scripts for automating data engineering tasks."
+order: 2
+---
+
+Bash scripts automate repetitive tasks — backups, file transfers, environment setup, and pipeline orchestration.
+
+## Script Basics
+
+```bash
+#!/bin/bash
+set -euo pipefail  # exit on error, undefined vars, pipe failures
+
+# Variables
+DATA_DIR="/data/raw"
+DATE=$(date +%Y-%m-%d)
+LOG_FILE="/var/log/etl_${DATE}.log"
+
+echo "Starting ETL for ${DATE}" | tee -a "$LOG_FILE"
+```
+
+## Functions
+
+```bash
+log_info() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] INFO: $1" | tee -a "$LOG_FILE"
+}
+
+log_error() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERROR: $1" | tee -a "$LOG_FILE" >&2
+}
+
+check_file_exists() {
+    local file=$1
+    if [[ ! -f "$file" ]]; then
+        log_error "File not found: $file"
+        return 1
+    fi
+    log_info "File verified: $file ($(wc -l < "$file") lines)"
+}
+```
+
+## Conditionals and Loops
+
+```bash
+# If/else
+if [[ -d "$DATA_DIR" ]]; then
+    log_info "Data directory exists"
+else
+    mkdir -p "$DATA_DIR"
+    log_info "Created data directory"
+fi
+
+# Loop over files
+for file in "$DATA_DIR"/*.csv; do
+    row_count=$(wc -l < "$file")
+    log_info "Processing $file ($row_count rows)"
+    python transform.py --input "$file" --output "${file%.csv}.parquet"
+done
+
+# While loop reading a file
+while IFS=',' read -r table schema; do
+    log_info "Exporting $schema.$table"
+    pg_dump -t "$schema.$table" mydb > "exports/${table}.sql"
+done < tables_to_export.csv
+```
+
+## A Complete ETL Script
+
+```bash
+#!/bin/bash
+set -euo pipefail
+
+DATE=${1:-$(date +%Y-%m-%d)}
+S3_BUCKET="s3://data-lake/raw"
+LOCAL_DIR="/tmp/etl_${DATE}"
+
+# Setup
+mkdir -p "$LOCAL_DIR"
+trap "rm -rf $LOCAL_DIR" EXIT  # cleanup on exit
+
+# Extract
+echo "Downloading data for $DATE..."
+aws s3 sync "${S3_BUCKET}/${DATE}/" "$LOCAL_DIR/"
+
+# Validate
+FILE_COUNT=$(find "$LOCAL_DIR" -name "*.parquet" | wc -l)
+if [[ $FILE_COUNT -eq 0 ]]; then
+    echo "ERROR: No files found for $DATE" >&2
+    exit 1
+fi
+echo "Found $FILE_COUNT files"
+
+# Transform
+python transform.py --date "$DATE" --input "$LOCAL_DIR"
+
+# Load
+aws s3 sync "$LOCAL_DIR/output/" "s3://data-lake/curated/${DATE}/"
+echo "ETL complete for $DATE"
+```
+
+> **Always use `set -euo pipefail`** at the top of every script. Without it, errors are silently ignored and your pipeline can produce corrupted data without any warning.

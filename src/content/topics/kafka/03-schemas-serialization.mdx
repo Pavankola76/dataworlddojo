@@ -1,0 +1,69 @@
+---
+title: "Kafka Schemas & Serialization"
+description: "Enforce data contracts with Avro, JSON Schema, and the Schema Registry."
+order: 3
+---
+
+In production, you need data contracts between producers and consumers. Without schemas, a producer can break downstream consumers by changing the message format.
+
+## The Problem
+
+```python
+# Producer v1 sends:
+{"order_id": 1001, "amount": 250.00}
+
+# Producer v2 changes the schema:
+{"id": 1001, "total": 250.00, "currency": "USD"}
+
+# Consumer breaks because it expects "order_id" and "amount"
+```
+
+## Schema Registry
+
+Confluent Schema Registry stores and enforces schemas centrally.
+
+```
+Producer → Schema Registry (validate schema) → Kafka Broker → Consumer → Schema Registry (deserialize)
+```
+
+## Avro Serialization
+
+Avro is a compact binary format with schema evolution support. It is the most popular serialization format for Kafka.
+
+```python
+from confluent_kafka.schema_registry import SchemaRegistryClient
+from confluent_kafka.schema_registry.avro import AvroSerializer
+from confluent_kafka import SerializingProducer
+
+schema_str = """
+{
+  "type": "record",
+  "name": "Order",
+  "fields": [
+    {"name": "order_id", "type": "int"},
+    {"name": "customer", "type": "string"},
+    {"name": "amount", "type": "double"},
+    {"name": "currency", "type": "string", "default": "USD"}
+  ]
+}
+"""
+
+registry_client = SchemaRegistryClient({"url": "http://localhost:8081"})
+avro_serializer = AvroSerializer(registry_client, schema_str)
+
+producer = SerializingProducer({
+    "bootstrap.servers": "localhost:9092",
+    "value.serializer": avro_serializer
+})
+
+producer.produce(topic="orders", value={"order_id": 1001, "customer": "Alice", "amount": 250.0})
+producer.flush()
+```
+
+## Schema Evolution Rules
+
+- **BACKWARD compatible**: New schema can read old data (safe to add optional fields)
+- **FORWARD compatible**: Old schema can read new data (safe to remove optional fields)
+- **FULL compatible**: Both backward and forward (safest, but most restrictive)
+
+> **Best Practice**: Always set compatibility to BACKWARD or FULL in production. This prevents producers from deploying breaking changes that crash consumers.

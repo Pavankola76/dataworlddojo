@@ -1,0 +1,77 @@
+---
+title: "Scala Collections Deep Dive"
+description: "Understand immutable vs mutable collections, and advanced operations used in Spark."
+order: 3
+---
+
+Scala's collections library is one of the richest in any programming language. Spark's RDD and Dataset APIs mirror many of these operations.
+
+## Immutable vs Mutable Collections
+
+```scala
+// Immutable (default, preferred for Spark)
+val list = List(1, 2, 3)
+val newList = list :+ 4  // creates a new list
+
+// Mutable (use only when performance requires it)
+import scala.collection.mutable
+val buffer = mutable.ArrayBuffer(1, 2, 3)
+buffer += 4  // modifies in place
+```
+
+## Seq, Set, and Map
+
+```scala
+// Seq — ordered, allows duplicates
+val seq = Seq("a", "b", "a", "c")
+
+// Set — unordered, no duplicates
+val set = Set("a", "b", "a", "c")  // Set("a", "b", "c")
+
+// Map — key-value pairs
+val ages = Map("Alice" -> 28, "Bob" -> 35)
+val aliceAge = ages("Alice")  // 28
+```
+
+## Advanced Operations
+
+```scala
+val orders = List(
+  ("Alice", 250.0), ("Bob", 180.0),
+  ("Alice", 420.0), ("Charlie", 90.0)
+)
+
+// groupBy: group by customer
+val grouped = orders.groupBy(_._1)
+// Map("Alice" -> List(("Alice",250.0), ("Alice",420.0)), ...)
+
+// Aggregate per group
+val totals = orders.groupBy(_._1).map {
+  case (name, orderList) => (name, orderList.map(_._2).sum)
+}
+// Map("Alice" -> 670.0, "Bob" -> 180.0, "Charlie" -> 90.0)
+
+// sortBy
+val sorted = totals.toList.sortBy(-_._2)  // descending by amount
+
+// zip: combine two collections
+val names = List("Alice", "Bob")
+val scores = List(95, 88)
+val paired = names.zip(scores)  // List(("Alice",95), ("Bob",88))
+```
+
+## For Comprehensions
+
+Scala's `for` comprehensions are syntactic sugar for chained `flatMap`, `map`, and `filter` calls.
+
+```scala
+val result = for {
+  x <- List(1, 2, 3)
+  y <- List(10, 20)
+  if x * y > 20
+} yield (x, y, x * y)
+
+// List((2,20,40), (3,10,30), (3,20,60))
+```
+
+> **Spark Connection**: Spark RDD's `.groupByKey()`, `.reduceByKey()`, `.sortBy()`, and `.zip()` are direct parallels of these collection operations, just distributed across a cluster.

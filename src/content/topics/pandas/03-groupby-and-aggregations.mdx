@@ -1,0 +1,79 @@
+---
+title: "GroupBy, Aggregations & Pivot Tables"
+description: "Learn how to summarize and reshape data using groupby, agg, and pivot operations."
+order: 3
+---
+
+Aggregation is the cornerstone of analytics. Pandas makes it easy to group, summarize, and reshape data.
+
+## GroupBy Basics
+
+```python
+import pandas as pd
+
+df = pd.DataFrame({
+    "department": ["Eng", "Eng", "Sales", "Sales", "Eng"],
+    "employee": ["Alice", "Bob", "Charlie", "Diana", "Eve"],
+    "salary": [120000, 115000, 95000, 105000, 130000],
+    "tenure_years": [3, 5, 2, 4, 7]
+})
+
+# Single aggregation
+avg_salary = df.groupby("department")["salary"].mean()
+
+# Multiple aggregations with .agg()
+summary = df.groupby("department").agg(
+    avg_salary=("salary", "mean"),
+    max_salary=("salary", "max"),
+    headcount=("employee", "count"),
+    avg_tenure=("tenure_years", "mean")
+).reset_index()
+```
+
+## Named Aggregation
+
+The named aggregation syntax (shown above) is the recommended approach since Pandas 0.25+. It produces clean column names and is more readable than dictionary-based aggregation.
+
+```python
+# Avoid this older pattern
+df.groupby("department").agg({"salary": ["mean", "max"]})
+
+# Prefer named aggregation
+df.groupby("department").agg(
+    avg_salary=("salary", "mean"),
+    max_salary=("salary", "max")
+)
+```
+
+## Pivot Tables
+
+Pivot tables reshape data from long to wide format, which is useful for reporting and cross-tabulation.
+
+```python
+sales = pd.DataFrame({
+    "quarter": ["Q1", "Q1", "Q2", "Q2", "Q3", "Q3"],
+    "region": ["East", "West", "East", "West", "East", "West"],
+    "revenue": [50000, 62000, 55000, 70000, 48000, 58000]
+})
+
+pivot = sales.pivot_table(
+    values="revenue",
+    index="region",
+    columns="quarter",
+    aggfunc="sum"
+)
+```
+
+## Melt (Unpivot)
+
+The reverse of pivot — converting wide format back to long format.
+
+```python
+melted = pivot.reset_index().melt(
+    id_vars="region",
+    var_name="quarter",
+    value_name="revenue"
+)
+```
+
+> **Data Engineering Context**: ETL pipelines frequently need to reshape data between long and wide formats when moving data from transactional sources into analytical data warehouses.

@@ -1,0 +1,84 @@
+---
+title: "Medallion Architecture — Bronze, Silver, Gold"
+description: "Implement the industry-standard medallion architecture for organizing data in a lakehouse."
+order: 2
+---
+
+The medallion architecture is a data design pattern that organizes data into three layers of increasing quality: Bronze (raw), Silver (cleaned), and Gold (business-ready).
+
+## Bronze Layer — Raw Ingestion
+
+Stores data exactly as received from source systems. No transformations, no deduplication.
+
+```python
+# Ingest raw JSON from S3
+raw_df = spark.read.format("json").load("s3://raw-bucket/events/2024/03/15/")
+
+# Append to Bronze table with metadata
+raw_df.withColumn("_ingested_at", current_timestamp()) \
+      .withColumn("_source_file", input_file_name()) \
+      .write.format("delta") \
+      .mode("append") \
+      .saveAsTable("bronze.raw_events")
+```
+
+## Silver Layer — Cleaned and Conformed
+
+Apply schema enforcement, deduplication, data type casting, and null handling.
+
+```python
+from pyspark.sql.functions import col, current_timestamp
+
+bronze_df = spark.table("bronze.raw_events")
+
+silver_df = bronze_df \
+    .dropDuplicates(["event_id"]) \
+    .filter(col("event_type").isNotNull()) \
+    .withColumn("amount", col("amount").cast("decimal(10,2)")) \
+    .withColumn("event_date", col("timestamp").cast("date")) \
+    .withColumn("_processed_at", current_timestamp())
+
+# MERGE into Silver (upsert pattern)
+from delta.tables import DeltaTable
+
+silver_table = DeltaTable.forName(spark, "silver.events")
+silver_table.alias("t").merge(
+    silver_df.alias("s"),
+    "t.event_id = s.event_id"
+).whenMatchedUpdateAll() \
+ .whenNotMatchedInsertAll() \
+ .execute()
+```
+
+## Gold Layer — Business Aggregates
+
+Pre-computed metrics and dimensional models optimized for BI and reporting.
+
+```python
+gold_df = spark.sql("""
+    SELECT
+        event_date,
+        region,
+        COUNT(*) AS total_events,
+        COUNT(DISTINCT user_id) AS unique_users,
+        SUM(amount) AS total_revenue,
+        AVG(amount) AS avg_order_value
+    FROM silver.events
+    WHERE event_date >= DATE_SUB(CURRENT_DATE, 30)
+    GROUP BY event_date, region
+""")
+
+gold_df.write.format("delta") \
+    .mode("overwrite") \
+    .option("overwriteSchema", "true") \
+    .saveAsTable("gold.daily_metrics")
+```
+
+## Why Three Layers?
+
+- **Debugging**: When something breaks, you can always go back to Bronze
+- **Reprocessing**: Silver and Gold can be rebuilt from Bronze at any time
+- **Separation of concerns**: Ingestion, cleaning, and aggregation are independent stages
+- **Performance**: Gold tables are pre-aggregated for fast dashboard queries
+
+> **Best Practice**: Make every layer idempotent. Running the Silver pipeline twice should produce the same result. This is achieved through MERGE operations rather than raw INSERT/APPEND.

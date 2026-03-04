@@ -1,0 +1,76 @@
+---
+title: "Building a Complete AWS Data Platform"
+description: "Design an end-to-end data platform on AWS using the lakehouse architecture pattern."
+order: 6
+---
+
+A modern AWS data platform combines a data lake (S3), a data warehouse (Redshift), and orchestration (Airflow/Step Functions) into a cohesive architecture.
+
+## Reference Architecture
+
+```
+Data Sources
+├── Application DBs (RDS/Aurora) → DMS/CDC → S3 Raw (Bronze)
+├── API Events → Kinesis Firehose → S3 Raw (Bronze)
+└── Third-Party → Lambda → S3 Raw (Bronze)
+
+Processing
+├── S3 Raw (Bronze) → Glue/EMR Spark → S3 Curated (Silver)
+└── S3 Curated (Silver) → Glue/dbt → S3 Aggregated (Gold)
+
+Serving
+├── Redshift (BI dashboards, ad-hoc SQL)
+├── Athena (serverless SQL on S3)
+└── SageMaker (ML training and serving)
+
+Orchestration: MWAA (Airflow) or Step Functions
+Catalog: Glue Data Catalog
+Governance: Lake Formation
+Monitoring: CloudWatch + SNS Alerts
+```
+
+## Athena — Serverless SQL on S3
+
+```sql
+-- Query S3 data directly with no cluster to manage
+SELECT
+    DATE_TRUNC('month', event_date) AS month,
+    COUNT(*) AS event_count,
+    COUNT(DISTINCT user_id) AS unique_users
+FROM raw_db.clickstream_events
+WHERE event_date >= DATE '2024-01-01'
+GROUP BY 1
+ORDER BY 1;
+```
+
+Athena charges $5 per TB scanned. Using Parquet + partitioning can reduce costs by 90%.
+
+## Lake Formation — Access Control
+
+```python
+import boto3
+
+lf = boto3.client("lakeformation")
+
+# Grant read access to a specific table
+lf.grant_permissions(
+    Principal={"DataLakePrincipalIdentifier": "arn:aws:iam::123456789:role/AnalystRole"},
+    Resource={
+        "Table": {
+            "DatabaseName": "curated_db",
+            "Name": "customer_360"
+        }
+    },
+    Permissions=["SELECT"]
+)
+```
+
+## Cost Optimization Strategies
+
+- Use S3 lifecycle policies to tier cold data to Glacier
+- Use Redshift Serverless for variable workloads (pay-per-query)
+- Use Spot Instances for EMR clusters (60-90% savings)
+- Compress and partition all data in Parquet format
+- Use Reserved Instances for steady-state Redshift
+
+> **Architecture Principle**: Start simple (S3 + Glue + Athena), then add components as needed. Many teams overengineer their data platform on day one. Let the workload drive the architecture.

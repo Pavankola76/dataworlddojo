@@ -1,0 +1,76 @@
+---
+title: "Optimizing Docker Images for Production"
+description: "Build small, secure, and fast Docker images using multi-stage builds and best practices."
+order: 3
+---
+
+Production Docker images should be small, secure, and fast to build. A poorly optimized image can be 2 GB; an optimized one can be 100 MB.
+
+## Multi-Stage Builds
+
+```dockerfile
+# Stage 1: Build dependencies
+FROM python:3.11 AS builder
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir --target=/app/deps -r requirements.txt
+
+# Stage 2: Runtime (minimal image)
+FROM python:3.11-slim
+WORKDIR /app
+COPY --from=builder /app/deps /usr/local/lib/python3.11/site-packages
+COPY src/ ./src/
+CMD ["python", "src/pipeline.py"]
+```
+
+The builder stage installs packages, and only the installed packages are copied to the slim runtime image.
+
+## Layer Caching
+
+Docker caches each layer. Order your Dockerfile from least-changed to most-changed.
+
+```dockerfile
+# GOOD: dependencies change less often than code
+FROM python:3.11-slim
+COPY requirements.txt .
+RUN pip install -r requirements.txt   # cached if requirements unchanged
+COPY src/ ./src/                       # only this layer rebuilds on code changes
+
+# BAD: any code change invalidates the pip install cache
+FROM python:3.11-slim
+COPY . .
+RUN pip install -r requirements.txt
+```
+
+## Security Best Practices
+
+```dockerfile
+# Run as non-root user
+FROM python:3.11-slim
+RUN useradd --create-home appuser
+USER appuser
+WORKDIR /home/appuser
+COPY --chown=appuser:appuser . .
+
+# Use .dockerignore to exclude sensitive files
+```
+
+```
+# .dockerignore
+.git
+.env
+__pycache__
+*.pyc
+node_modules
+.venv
+```
+
+## Image Size Comparison
+
+```
+python:3.11           → 1.0 GB
+python:3.11-slim      → 150 MB
+python:3.11-alpine    → 50 MB  (but can cause pip issues)
+```
+
+> **Production Rule**: Always use `-slim` or distroless base images. Never ship a development image (with compilers, dev tools) to production.

@@ -1,0 +1,29 @@
+---
+title: "SQL Fundamentals"
+description: "The core statements of SQL: SELECT, WHERE, and JOIN."
+order: 1
+---
+
+Structured Query Language (SQL) is the lingua franca of data. 
+
+## The SELECT Statement
+The `SELECT` statement specifies the columns you want to retrieve.
+```sql
+SELECT first_name, last_name, salary 
+FROM employees;
+```
+
+## The WHERE Clause
+Used to filter records.
+```sql
+SELECT * FROM employees 
+WHERE salary > 100000 AND department = 'Engineering';
+```
+
+## JOINs
+Combining rows from two or more tables based on a related column between them.
+```sql
+SELECT e.first_name, d.dept_name
+FROM employees e
+INNER JOIN departments d ON e.department_id = d.id;
+```

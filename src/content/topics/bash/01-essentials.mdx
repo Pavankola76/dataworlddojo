@@ -1,0 +1,70 @@
+---
+title: "Linux & Bash Essentials for Data Engineers"
+description: "Master the command line skills every data engineer needs — file operations, text processing, and system management."
+order: 1
+---
+
+The command line is the data engineer's primary interface. Whether you are SSHing into an EMR cluster, debugging a Docker container, or writing Airflow BashOperators, Bash fluency is non-negotiable.
+
+## File System Navigation
+
+```bash
+pwd                    # print working directory
+ls -la                 # list all files with details
+cd /var/log            # change directory
+find /data -name "*.parquet" -mtime -7  # find parquet files modified in last 7 days
+du -sh /data/*         # disk usage per subdirectory
+df -h                  # free disk space
+```
+
+## File Operations
+
+```bash
+# Create, copy, move, delete
+mkdir -p data/raw/2024/03
+cp source.csv data/raw/
+mv old_name.csv new_name.csv
+rm -rf data/temp/      # remove directory (careful!)
+
+# View files
+cat file.csv           # print entire file
+head -20 file.csv      # first 20 lines
+tail -f app.log        # follow log in real time
+less file.csv          # paginated viewer (q to quit)
+wc -l file.csv         # count lines
+```
+
+## Text Processing — grep, awk, sed
+
+```bash
+# grep: search for patterns
+grep "ERROR" app.log                     # lines containing ERROR
+grep -i "failed" app.log                 # case-insensitive
+grep -c "ERROR" app.log                  # count matching lines
+grep -r "TODO" src/                      # recursive search
+
+# awk: extract and transform columns
+awk -F',' '{print $1, $3}' data.csv      # print columns 1 and 3
+awk -F',' '$3 > 1000 {print $0}' data.csv  # filter rows where col3 > 1000
+awk -F',' '{sum += $3} END {print sum}' data.csv  # sum column 3
+
+# sed: find and replace
+sed 's/old/new/g' file.txt               # replace all occurrences
+sed -i 's/NULL//g' data.csv              # in-place replace
+sed -n '10,20p' file.csv                 # print lines 10-20
+```
+
+## Pipes and Redirection
+
+```bash
+# Chain commands with pipes
+cat data.csv | grep "2024" | wc -l       # count 2024 rows
+cat app.log | grep ERROR | sort | uniq -c | sort -rn  # top errors
+
+# Redirect output
+echo "hello" > file.txt     # overwrite
+echo "world" >> file.txt    # append
+command 2>&1 | tee log.txt  # capture stdout+stderr and display
+```
+
+> **Data Engineering Skill**: Being able to quickly inspect, filter, and count data files from the command line is invaluable for debugging pipeline issues on remote servers where you cannot install pandas.

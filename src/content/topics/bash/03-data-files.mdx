@@ -1,0 +1,80 @@
+---
+title: "Working with Data Files on the Command Line"
+description: "Inspect, transform, and analyze CSV, JSON, and Parquet files using command-line tools."
+order: 3
+---
+
+Before firing up Python or Spark, the command line can answer many data questions in seconds.
+
+## CSV Processing
+
+```bash
+# View CSV with proper column alignment
+column -t -s',' data.csv | head -20
+
+# Extract specific columns (cut)
+cut -d',' -f1,3,5 data.csv    # columns 1, 3, 5
+
+# Sort by a column
+sort -t',' -k3 -n data.csv    # sort by column 3 numerically
+
+# Unique values in a column
+cut -d',' -f2 data.csv | sort | uniq -c | sort -rn | head -10
+
+# Quick aggregation: sum column 3
+awk -F',' 'NR > 1 {sum += $3} END {printf "Total: %.2f\n", sum}' data.csv
+
+# Filter rows
+awk -F',' '$4 == "shipped"' orders.csv > shipped_orders.csv
+```
+
+## JSON Processing with jq
+
+```bash
+# Pretty-print JSON
+cat data.json | jq '.'
+
+# Extract a field
+cat data.json | jq '.records[].name'
+
+# Filter objects
+cat data.json | jq '.records[] | select(.amount > 1000)'
+
+# Transform JSON to CSV
+cat data.json | jq -r '.records[] | [.id, .name, .amount] | @csv'
+
+# Count records
+cat data.json | jq '.records | length'
+```
+
+## Working with Compressed Files
+
+```bash
+# View compressed files without extracting
+zcat data.csv.gz | head -20
+zgrep "ERROR" logs.gz
+
+# Compress/decompress
+gzip data.csv              # creates data.csv.gz
+gunzip data.csv.gz         # restores data.csv
+tar -czf archive.tar.gz dir/   # create tar.gz
+tar -xzf archive.tar.gz       # extract
+```
+
+## AWS CLI for S3 Data
+
+```bash
+# List files with sizes
+aws s3 ls s3://bucket/raw/2024/03/ --human-readable --summarize
+
+# Download and inspect
+aws s3 cp s3://bucket/raw/data.csv - | head -5   # stream to stdout
+
+# Count files by partition
+aws s3 ls s3://bucket/raw/ --recursive | awk '{print $4}' | cut -d'/' -f1-3 | sort | uniq -c
+
+# Sync directories
+aws s3 sync ./local_data/ s3://bucket/raw/ --exclude "*.tmp"
+```
+
+> **Quick Data Validation**: Before running a full pipeline, use `wc -l`, `head`, and `awk` to spot-check row counts, column formats, and data ranges. This 30-second check can save hours of debugging.

@@ -1,0 +1,90 @@
+---
+title: "Kubernetes Essentials for Data Engineers"
+description: "Deploy and manage containerized data pipelines on Kubernetes."
+order: 4
+---
+
+Kubernetes (K8s) orchestrates containers at scale. For data engineers, it runs Airflow workers, Spark jobs, and microservices reliably across a cluster.
+
+## Core Concepts
+
+**Pod**: The smallest deployable unit — one or more containers running together.
+
+**Deployment**: Manages a set of identical Pods with desired state (replicas, health checks).
+
+**Service**: Exposes Pods to the network (load balancer, internal DNS).
+
+**Job / CronJob**: Runs a task to completion (perfect for ETL batch jobs).
+
+**Namespace**: Logical isolation within a cluster.
+
+## Running an ETL Job
+
+```yaml
+# etl-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: daily-etl-2024-03-15
+  namespace: data-pipelines
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      containers:
+        - name: etl-runner
+          image: 123456789.dkr.ecr.us-east-1.amazonaws.com/etl-pipeline:v1.2
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "1"
+            limits:
+              memory: "4Gi"
+              cpu: "2"
+          env:
+            - name: DB_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: db-credentials
+                  key: host
+            - name: EXECUTION_DATE
+              value: "2024-03-15"
+      restartPolicy: Never
+```
+
+```bash
+kubectl apply -f etl-job.yaml
+kubectl logs job/daily-etl-2024-03-15
+```
+
+## CronJob for Scheduled Pipelines
+
+```yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: hourly-data-sync
+spec:
+  schedule: "0 * * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: sync
+              image: my-sync-pipeline:latest
+          restartPolicy: OnFailure
+```
+
+## Essential kubectl Commands
+
+```bash
+kubectl get pods -n data-pipelines
+kubectl describe pod <pod-name>
+kubectl logs <pod-name> -f
+kubectl exec -it <pod-name> -- /bin/bash
+kubectl get jobs
+kubectl delete job daily-etl-2024-03-15
+```
+
+> **Airflow + Kubernetes**: The KubernetesExecutor runs each Airflow task as a separate Kubernetes Pod. This gives you per-task resource isolation, auto-scaling, and the ability to use different Docker images for different tasks.
