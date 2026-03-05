@@ -6,55 +6,45 @@ order: 7
 
 Real-world text data is messy. You will often encounter inconsistent casing, trailing whitespace, and combined fields that need to be parsed.
 
+Our mock database contains `employees`, `departments`, and `sales`.
+
 ## Concatenation & Substrings
 
 Combining or splitting strings is a fundamental operation.
 
-```sql
--- Concatenation
+<SqlEditor initialCode="-- Concatenation using ||
 SELECT 
-    first_name || ' ' || last_name AS full_name
-FROM users;
+    first_name || ' ' || last_name AS full_name,
+    salary
+FROM employees;" />
 
--- Substring
+SQLite (which powers this interactive editor) uses `INSTR` to find positions for substrings. Note that PostgreSQL would use `POSITION`.
+
+<SqlEditor initialCode="-- Substring: Getting the first letter of the first name
 SELECT 
-    email,
-    SUBSTRING(email FROM POSITION('@' IN email) + 1) AS email_domain
-FROM users;
-```
+    first_name,
+    SUBSTR(first_name, 1, 1) || '.' || last_name AS username
+FROM employees;" />
 
 ## Cleaning Whitespace & Formatting
 
 Trailing spaces and inconsistent casing are common sources of errors in `JOIN`s or aggregations.
 
-```sql
-SELECT 
-    TRIM(LOWER(product_category)) AS clean_category,
-    UPPER(country_code) AS country
-FROM products;
-```
-
-## Regular Expressions (Regex)
-
-Advanced SQL dialects (like PostgreSQL or Snowflake) support powerful Regex functions to extract or match complex patterns.
-
-```sql
--- PostgreSQL Example: Extracting numbers from a mixed text field
-SELECT 
-    raw_address,
-    SUBSTRING(raw_address FROM '[0-9]+') AS street_number
-FROM addresses;
-```
+<SqlEditor initialCode="SELECT 
+    UPPER(dept_name) AS department_shout,
+    LOWER(location) AS normalized_location
+FROM departments;" />
 
 ## COALESCE for NULL Handling
 
-When cleaning data, you often want to provide a default value if a string is missing (`NULL`).
+When cleaning data, you often want to provide a default value if a string (or any other type) is missing (`NULL`). Let's pretend some employees don't have departments by doing a LEFT JOIN from departments.
 
-```sql
+<SqlEditor initialCode="-- This query shows all departments.
+-- If no employee matches, COALESCE replaces the NULL 'first_name' with our default string.
 SELECT 
-    order_id,
-    COALESCE(shipping_notes, 'No notes provided') AS sanitized_notes
-FROM orders;
-```
+    d.dept_name,
+    COALESCE(e.first_name, 'No Employees Assigned') AS employee_name
+FROM departments d
+LEFT JOIN employees e ON d.id = e.department_id;" />
 
 Cleaning data directly in the database is often faster and more efficient than doing it downstream in Python or BI tools.

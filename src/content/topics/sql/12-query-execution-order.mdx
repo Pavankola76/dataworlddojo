@@ -1,0 +1,64 @@
+---
+title: "SQL Execution Order"
+description: "Understand the logical processing order to debug invalid queries and write better SQL."
+order: 12
+---
+
+One of the steepest learning curves in SQL is realizing that the order you *write* the code (Lexical Order) is completely different from the order the database engine *executes* the code (Logical Order).
+
+## Lexical Order (How we write it)
+
+1. `SELECT`
+2. `FROM`
+3. `WHERE`
+4. `GROUP BY`
+5. `HAVING`
+6. `ORDER BY`
+7. `LIMIT` / `OFFSET`
+
+## Logical Order (How the database runs it)
+
+To be an expert, you must memorize the Logical Order. The database engine processes the clauses in this exact sequence:
+
+1. **`FROM` & `JOIN`**: Determine the total working dataset.
+2. **`WHERE`**: Filter the base dataset before any math happens.
+3. **`GROUP BY`**: Collapse the filtered rows into groups.
+4. **`HAVING`**: Filter the groups *after* the math (aggregations) happens.
+5. **`SELECT`**: Finally, evaluate the expressions in the SELECT list, including aliasing `AS`.
+6. **`DISTINCT`**: Remove duplicates.
+7. **`ORDER BY`**: Sort the final result set.
+8. **`LIMIT`**: Cut off the number of rows returned.
+
+## The "Invalid Column" Trap
+
+Because of this logical order, a very common mistake is trying to use a `SELECT` alias in a `WHERE` or `GROUP BY` clause. 
+
+<SqlEditor initialCode="-- THIS WILL FAIL!
+-- Try running it and look at the error message.
+SELECT 
+    first_name, 
+    salary * 1.10 AS projected_salary
+FROM employees
+WHERE projected_salary > 120000;" />
+
+Why did it fail? Look at the Logical Order above. **Step 2 is `WHERE`** and **Step 5 is `SELECT`**. At the exact microscopic moment in time when the database engine is evaluating the `WHERE` clause, the `SELECT` clause hasn't happened yet, which means the alias `projected_salary` literally doesn't exist yet!
+
+### The Fix
+
+To filter on a calculated column, you must either repeat the math in the `WHERE` clause, or wrap the query in a CTE so the `SELECT` is evaluated first.
+
+<SqlEditor initialCode="-- FIX 1: Repeat the math
+SELECT 
+    first_name, 
+    salary * 1.10 AS projected_salary
+FROM employees
+WHERE salary * 1.10 > 120000;
+
+-- FIX 2: Use a CTE (Cleaner!)
+WITH Projections AS (
+    SELECT first_name, salary * 1.10 AS projected_salary 
+    FROM employees
+)
+SELECT * FROM Projections WHERE projected_salary > 120000;" />
+
+Understanding execution order unlocks your ability to instantly read and debug massive enterprise SQL queries.

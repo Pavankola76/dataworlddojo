@@ -8,19 +8,17 @@ Writing SQL that returns the correct data is only step one. Step two is writing 
 
 ## The EXPLAIN Plan
 
-The `EXPLAIN` keyword in front of a query tells the database engine to show you its execution plan—the exact steps and algorithms it will use to fetch the data.
+The `EXPLAIN` keyword in front of a query tells the database engine to show you its execution plan—the exact steps and algorithms it will use to fetch the data. In SQLite (our sandbox engine), use `EXPLAIN QUERY PLAN`.
 
-```sql
-EXPLAIN ANALYZE
+<SqlEditor initialCode="EXPLAIN QUERY PLAN
 SELECT 
-    d.department_name,
+    d.dept_name,
     COUNT(e.id)
 FROM departments d
 LEFT JOIN employees e ON d.id = e.department_id
-GROUP BY d.department_name;
-```
+GROUP BY d.dept_name;" />
 
-By reading the EXPLAIN plan, you can identify bottlenecks like sequential scans (reading the entire table) when an index could have been used.
+By reading the EXPLAIN plan, you can identify bottlenecks like sequential scans (reading the entire table) when an index could have been used. (Since we haven't defined indexes on our mock tables, you'll see a lot of `SCAN`s!)
 
 ## Common Tuning Strategies
 

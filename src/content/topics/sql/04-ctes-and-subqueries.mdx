@@ -4,20 +4,18 @@ description: "Master Common Table Expressions (WITH clause) and nested Subquerie
 order: 4
 ---
 
-As your queries grow more complex, you need ways to break them down into readable chunks. Common Table Expressions (CTEs) and Subqueries are the primary tools for this in SQL.
+As your queries grow more complex, you need ways to break them down into readable chunks. Common Table Expressions (CTEs) and Subqueries are the primary tools for this in SQL. We've set up a mock database with `employees` and `departments` tables to practice.
 
 ## Subqueries
 
 A subquery is a query nested inside another query.
 
-```sql
-SELECT employee_name, salary
+<SqlEditor initialCode="SELECT first_name, salary
 FROM employees
 WHERE salary > (
     SELECT AVG(salary) 
     FROM employees
-);
-```
+);" />
 
 While useful, deeply nested subqueries can become notoriously difficult to read or debug.
 
@@ -25,30 +23,26 @@ While useful, deeply nested subqueries can become notoriously difficult to read 
 
 CTEs, defined using the `WITH` clause, allow you to name a temporary result set and reference it later. They are generally preferred over subqueries for readability.
 
-```sql
-WITH DepartmentAverages AS (
+<SqlEditor initialCode="WITH DepartmentAverages AS (
     SELECT department_id, AVG(salary) as avg_salary
     FROM employees
     GROUP BY department_id
 )
-SELECT e.employee_name, e.salary, d.avg_salary
+SELECT e.first_name, e.salary, d.avg_salary
 FROM employees e
 JOIN DepartmentAverages d ON e.department_id = d.department_id
-WHERE e.salary > d.avg_salary;
-```
+WHERE e.salary > d.avg_salary;" />
 
 ### Multiple CTEs
 
 You can define multiple CTEs in a single query by separating them with a comma.
 
-```sql
-WITH HighEarners AS (
+<SqlEditor initialCode="WITH HighEarners AS (
     SELECT * FROM employees WHERE salary > 100000
 ),
-BonusEligible AS (
-    SELECT * FROM HighEarners WHERE performance_rating = 'A'
+RecentHires AS (
+    SELECT * FROM HighEarners WHERE hire_date > '2020-01-01'
 )
-SELECT * FROM BonusEligible;
-```
+SELECT * FROM RecentHires;" />
 
 CTEs make your SQL modular and self-documenting. Use them liberally in complex data engineering pipelines!

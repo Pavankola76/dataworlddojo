@@ -1,0 +1,57 @@
+---
+title: "Recursive CTEs for Hierarchies"
+description: "Traverse tree structures and hierarchical data using WITH RECURSIVE."
+order: 9
+---
+
+Relational databases store data in flat rows and columns, making it notoriously difficult to query hierarchical or tree-like structures (like an organizational chart or a folder directory). 
+
+**Recursive Common Table Expressions (CTEs)** solve this problem by allowing a query to reference its own output, looping until a condition is met.
+
+## The Mock Data: An Org Chart
+We've set up a special `org_chart` table for this lesson containing employees and their manager's ID.
+
+<SqlEditor initialCode="-- See the raw flat data
+SELECT * FROM org_chart;" />
+
+## Anatomy of a Recursive CTE
+
+A recursive CTE consists of two parts separated by `UNION ALL`:
+1. **The Anchor Member**: The base query that runs once to start the recursion (e.g., finding the CEO).
+2. **The Recursive Member**: The query that references the CTE itself, running repeatedly until it returns no new rows.
+
+Let's find the management chain and calculate the "depth" (level) of each employee starting from the Big Boss (CEO).
+
+<SqlEditor initialCode="WITH RECURSIVE EmployeeHierarchy AS (
+    -- 1. Anchor Member: Find the CEO (has no manager)
+    SELECT 
+        id, 
+        name, 
+        manager_id, 
+        0 AS level
+    FROM org_chart
+    WHERE manager_id IS NULL
+    
+    UNION ALL
+    
+    -- 2. Recursive Member: Join the table to the CTE itself
+    SELECT 
+        o.id, 
+        o.name, 
+        o.manager_id, 
+        eh.level + 1
+    FROM org_chart o
+    INNER JOIN EmployeeHierarchy eh ON o.manager_id = eh.id
+)
+-- 3. The final SELECT
+SELECT 
+    id,
+    -- Visual indentation based on level
+    PRINTF('%*s', level * 4, '') || name AS indented_name,
+    level
+FROM EmployeeHierarchy
+ORDER BY level, manager_id;" />
+
+In the query above, the database first finds "The Big Boss" (Level 0). Then, it takes "The Big Boss" and feeds it into the Recursive query to find everyone whose manager is The Big Boss (Level 1). It repeats this loop until nobody is found.
+
+Recursive CTEs are incredibly powerful for bill-of-materials, pathfinding, and graph traversal algorithms in SQL!

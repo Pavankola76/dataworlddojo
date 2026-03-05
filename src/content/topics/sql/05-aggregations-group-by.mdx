@@ -4,46 +4,41 @@ description: "Summarize massive datasets using aggregations, GROUP BY, and HAVIN
 order: 5
 ---
 
-Aggregations allow you to summarize millions of rows into actionable metrics. 
+Aggregations allow you to summarize millions of rows into actionable metrics. We've set up a mock database containing `employees` and `departments` to practice.
 
 ## The GROUP BY Clause
 
 `GROUP BY` collapses multiple rows that share the same values into a single summary row. It is almost always used alongside aggregate functions like `COUNT()`, `SUM()`, `AVG()`, `MAX()`, and `MIN()`.
 
-```sql
-SELECT 
-    department,
-    COUNT(employee_id) as total_employees,
+<SqlEditor initialCode="SELECT 
+    department_id,
+    COUNT(id) as total_employees,
     AVG(salary) as average_salary,
     MAX(salary) as highest_salary
 FROM employees
-GROUP BY department;
-```
+GROUP BY department_id;" />
 
 ## The HAVING Clause
 
 What if you want to filter the results *after* they have been aggregated? You cannot use `WHERE` because `WHERE` filters rows *before* aggregation. Instead, use `HAVING`.
 
-```sql
-SELECT 
-    department,
+<SqlEditor initialCode="SELECT 
+    department_id,
     AVG(salary) as average_salary
 FROM employees
-GROUP BY department
-HAVING AVG(salary) > 80000;
-```
+GROUP BY department_id
+HAVING AVG(salary) > 100000;" />
 
 ### Grouping by Multiple Columns
 
-You can group by multiple columns to get a finer level of granularity.
+You can group by multiple columns to get a finer level of granularity. Let's join the departments table to get the full names.
 
-```sql
-SELECT 
-    department,
-    job_title,
-    SUM(salary) as total_payroll
-FROM employees
-GROUP BY department, job_title;
-```
+<SqlEditor initialCode="SELECT 
+    d.dept_name,
+    d.location,
+    SUM(e.salary) as total_payroll
+FROM employees e
+JOIN departments d ON e.department_id = d.id
+GROUP BY d.dept_name, d.location;" />
 
 Mastering aggregations is essential for building dashboards, reporting, and analytic workloads.

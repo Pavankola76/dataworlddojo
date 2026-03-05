@@ -16,6 +16,33 @@ async function getDB(): Promise<any> {
     return new SQL.Database();
 }
 
+/**
+ * Runs multiple SQL statements separated by semicolons.
+ * sql.js's run() only executes the first statement in a multi-statement string,
+ * so we split and run each statement individually.
+ */
+function runSetupSQL(db: any, sql: string): void {
+    const statements = sql
+        .split(";")
+        .map((s) => s.trim())
+        .filter((s) => s.length > 0);
+    for (const stmt of statements) {
+        db.run(stmt);
+    }
+}
+
+/**
+ * Extracts columns and values from a sql.js result object.
+ * sql.js v1.14.0 uses minified property `lc` for column names
+ * instead of `columns`, so we check both.
+ */
+function extractResult(resultObj: any): { columns: string[]; rows: (string | number | null)[][] } {
+    return {
+        columns: resultObj.columns || resultObj.lc || [],
+        rows: (resultObj.values || []) as (string | number | null)[][],
+    };
+}
+
 export type QueryResult = {
     columns: string[];
     rows: (string | number | null)[][];
@@ -55,17 +82,14 @@ export async function runSQL(
     try {
         // Main execution
         const db = await getDB();
-        db.run(setupSQL);
+        runSetupSQL(db, setupSQL);
 
         const start = performance.now();
         const stmt = db.exec(userQuery);
         mainTime = performance.now() - start;
 
-        if (stmt.length > 0) {
-            mainOutput = {
-                columns: stmt[0].columns,
-                rows: stmt[0].values as (string | number | null)[][],
-            };
+        if (stmt && stmt.length > 0) {
+            mainOutput = extractResult(stmt[0]);
         } else {
             mainOutput = { columns: [], rows: [] };
         }
@@ -99,16 +123,13 @@ export async function runSQL(
             const tcStart = performance.now();
             try {
                 const db = await getDB();
-                db.run(tc.setupSQL);
+                runSetupSQL(db, tc.setupSQL);
                 const stmt = db.exec(userQuery);
                 const tcTime = performance.now() - tcStart;
 
                 let tcOutput: QueryResult = { columns: [], rows: [] };
-                if (stmt.length > 0) {
-                    tcOutput = {
-                        columns: stmt[0].columns,
-                        rows: stmt[0].values as (string | number | null)[][],
-                    };
+                if (stmt && stmt.length > 0) {
+                    tcOutput = extractResult(stmt[0]);
                 }
                 const tcPassed = compareResults(tcOutput, tc.expectedOutput);
                 testResults.push({

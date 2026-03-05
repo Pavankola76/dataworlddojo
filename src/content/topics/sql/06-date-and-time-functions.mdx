@@ -4,56 +4,41 @@ description: "Handle timestamps, extract dates, and perform time-series analysis
 order: 6
 ---
 
-In data engineering, much of the data you handle is time-series data. Extracting, formatting, and calculating differences between dates is an everyday task.
+In data engineering, much of the data you handle is time-series data. Extracting, formatting, and calculating differences between dates is an everyday task. 
+
+Our interactive SQL engine uses SQLite under the hood. The syntax for date functions varies more than any other feature across different SQL dialects (PostgreSQL vs MySQL vs Snowflake).
 
 ## Extracting Date Parts
 
-You often need to group data by year, month, or day. The `EXTRACT()` function (or `DATE_PART()` in PostgreSQL) allows you to isolate specific components of a timestamp.
+You often need to group data by year, month, or day. In SQLite, we use the `strftime()` function (in Postgres, you'd use `EXTRACT()`).
 
-```sql
-SELECT 
-    EXTRACT(YEAR FROM order_date) AS order_year,
-    EXTRACT(MONTH FROM order_date) AS order_month,
-    SUM(total_amount) AS monthly_revenue
-FROM orders
+<SqlEditor initialCode="SELECT 
+    strftime('%Y', sale_date) AS order_year,
+    strftime('%m', sale_date) AS order_month,
+    SUM(amount) AS monthly_revenue
+FROM sales
 GROUP BY 1, 2
-ORDER BY 1, 2;
-```
+ORDER BY 1, 2;" />
 
 ## Date Math & Intervals
 
-Calculating the time elapsed between two events, such as the time from signup to first purchase, requires date intervals.
+Calculating the time elapsed between two events requires date math. In SQLite, you can use the `julianday()` function to calculate the difference in days between two dates.
 
-```sql
-SELECT 
-    user_id,
-    signup_date,
-    first_purchase_date,
-    first_purchase_date - signup_date AS days_to_convert
-FROM users
-WHERE first_purchase_date IS NOT NULL;
-```
+<SqlEditor initialCode="SELECT 
+    employee_id,
+    MIN(sale_date) as first_sale,
+    MAX(sale_date) as last_sale,
+    CAST(julianday(MAX(sale_date)) - julianday(MIN(sale_date)) AS INT) AS days_between_sales
+FROM sales
+GROUP BY employee_id
+HAVING days_between_sales > 0;" />
 
-In PostgreSQL, you can use `INTERVAL` to add or subtract specific amounts of time:
+You can add or subtract intervals using the `date()` modifier:
 
-```sql
-SELECT 
-    order_id,
-    order_date,
-    order_date + INTERVAL '30 days' AS payment_due_date
-FROM orders;
-```
-
-## Date Truncation
-
-`DATE_TRUNC()` is incredibly powerful for time-series bucketing. It rounds a timestamp down to a specific precision.
-
-```sql
-SELECT 
-    DATE_TRUNC('week', login_timestamp) AS login_week,
-    COUNT(DISTINCT user_id) AS weekly_active_users
-FROM user_logins
-GROUP BY 1;
-```
+<SqlEditor initialCode="SELECT 
+    id AS order_id,
+    sale_date,
+    date(sale_date, '+30 days') AS payment_due_date
+FROM sales;" />
 
 Handling dates effectively separates novice analysts from expert data engineers!

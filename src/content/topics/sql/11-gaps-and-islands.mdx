@@ -1,0 +1,55 @@
+---
+title: "Gaps and Islands"
+description: "Solve the classic continuous ranges problem using advanced window functions."
+order: 11
+---
+
+The **"Gaps and Islands"** problem is a classic advanced SQL scenario. 
+
+An "island" is a sequence of continuous data points (like consecutive days a user logged in). A "gap" is the missing data between those islands. 
+
+## The Mock Data: Login History
+We have a `login_history` table tracking when an employee (`user_id = 1`) logged into the system.
+
+<SqlEditor initialCode="SELECT * FROM login_history;" />
+
+Notice that User 1 logged in consecutively on Jan 1, 2, and 3. Then they missed a few days, and logged in again consecutively on Jan 8 and 9. 
+**Goal:** We want a query that outputs the start and end date of each continuous login "streak" (each island).
+
+## Step 1: The ROW_NUMBER() Trick
+
+The secret to solving Islands problems is comparing an increasing numeric sequence (like a row number) against the date sequence. As long as the dates are consecutive, the difference between the date and the row number will be exactly the same!
+
+Let's look at the math:
+
+<SqlEditor initialCode="SELECT 
+    user_id,
+    login_date,
+    ROW_NUMBER() OVER(PARTITION BY user_id ORDER BY login_date) as rn,
+    -- We subtract [rn] days from the login_date
+    date(login_date, '-' || ROW_NUMBER() OVER(PARTITION BY user_id ORDER BY login_date) || ' days') as island_group
+FROM login_history;" />
+
+Look closely at the `island_group` column. For the first three days, the calculated group date is always `2023-12-31`. For the last two days, the group date jumps to `2024-01-04`. **We just created a unique grouping key for each continuous streak!**
+
+## Step 2: Grouping the Islands
+
+Now that every streak has a shared `island_group` identifier, we can simply wrap that query in a CTE and `GROUP BY` it to find the start and end dates.
+
+<SqlEditor initialCode="WITH IslandGrouping AS (
+    SELECT 
+        user_id,
+        login_date,
+        date(login_date, '-' || ROW_NUMBER() OVER(PARTITION BY user_id ORDER BY login_date) || ' days') as island_group
+    FROM login_history
+)
+SELECT 
+    user_id,
+    MIN(login_date) as streak_start,
+    MAX(login_date) as streak_end,
+    COUNT(*) as streak_length_days
+FROM IslandGrouping
+GROUP BY user_id, island_group
+ORDER BY streak_start;" />
+
+This pattern—using the difference between a sequence generator (`ROW_NUMBER`) and the sorting column to create grouping keys—is a fundamental superpower for senior data engineers.

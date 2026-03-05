@@ -4,26 +4,24 @@ description: "The core statements of SQL: SELECT, WHERE, and JOIN."
 order: 1
 ---
 
-Structured Query Language (SQL) is the lingua franca of data. 
+Structured Query Language (SQL) is the lingua franca of data. We've set up a mock database for you to practice with. It contains `employees` and `departments`.
 
 ## The SELECT Statement
-The `SELECT` statement specifies the columns you want to retrieve.
-```sql
-SELECT first_name, last_name, salary 
-FROM employees;
-```
+The `SELECT` statement specifies the columns you want to retrieve. Try running the query below:
+
+<SqlEditor initialCode="SELECT first_name, last_name, salary 
+FROM employees;" />
 
 ## The WHERE Clause
-Used to filter records.
-```sql
-SELECT * FROM employees 
-WHERE salary > 100000 AND department = 'Engineering';
-```
+Used to filter records. Let's find employees making over $100,000 in the Engineering department (department 1).
+
+<SqlEditor initialCode="SELECT * 
+FROM employees 
+WHERE salary > 100000 AND department_id = 1;" />
 
 ## JOINs
-Combining rows from two or more tables based on a related column between them.
-```sql
-SELECT e.first_name, d.dept_name
+Combining rows from two or more tables based on a related column between them. Here, we match the `department_id` in `employees` to the `id` in `departments`.
+
+<SqlEditor initialCode="SELECT e.first_name, d.dept_name, d.location
 FROM employees e
-INNER JOIN departments d ON e.department_id = d.id;
-```
+INNER JOIN departments d ON e.department_id = d.id;" />

@@ -1,0 +1,55 @@
+---
+title: "Pivot and Unpivot"
+description: "Reshape data from long to wide formats (and back again) for reporting."
+order: 10
+---
+
+Raw data is often stored in a "long" format, which is efficient for databases but terrible for human-readable reports. Transforming rows into columns is called **Pivoting** (or cross-tabulation), and turning columns back into rows is called **Unpivoting** (or melting).
+
+## The Mock Data: Monthly Sales
+We have a `sales` table containing individual transactions. 
+
+<SqlEditor initialCode="SELECT * FROM sales;" />
+
+Notice how the `amount` values are stored as individual rows. What if we want a report showing the total sales for each employee, broken out with one column for January and another for February?
+
+## Pivoting (Long to Wide)
+
+While some SQL dialects (like Snowflake or SQL Server) have a dedicated `PIVOT` operator, the universal and often more performant way to pivot data is using **Conditional Aggregation**.
+
+We use `SUM()` combined with a `CASE WHEN` statement (or the modern `FILTER` clause in Postgres/SQLite).
+
+<SqlEditor initialCode="-- Pivoting: Turning months (rows) into columns
+SELECT 
+    employee_id,
+    -- Total for January
+    SUM(CASE WHEN strftime('%m', sale_date) = '01' THEN amount ELSE 0 END) AS jan_sales,
+    -- Total for February
+    SUM(CASE WHEN strftime('%m', sale_date) = '02' THEN amount ELSE 0 END) AS feb_sales,
+    -- Total overall
+    SUM(amount) AS total_sales
+FROM sales
+GROUP BY employee_id;" />
+
+### The Modern FILTER Clause
+If your database supports it (Postgres, SQLite 3.30+), the `FILTER` clause is much cleaner than `CASE WHEN`:
+
+<SqlEditor initialCode="SELECT 
+    employee_id,
+    SUM(amount) FILTER (WHERE strftime('%m', sale_date) = '01') AS jan_sales,
+    SUM(amount) FILTER (WHERE strftime('%m', sale_date) = '02') AS feb_sales
+FROM sales
+GROUP BY employee_id;" />
+
+## Unpivoting (Wide to Long)
+
+Unpivoting is the reverse process: taking wide, formatted reporting data and turning it back into a normalized, long format. We don't have a wide table in our mock DB, but if we did, the universal way to unpivot is using `UNION ALL`.
+
+```sql
+-- Assuming a table: employee_monthly_sales (emp_id, jan_sales, feb_sales)
+SELECT emp_id, '01' as month, jan_sales as amount FROM employee_monthly_sales
+UNION ALL
+SELECT emp_id, '02' as month, feb_sales as amount FROM employee_monthly_sales;
+```
+
+Mastering pivoting allows you to build final, presentation-ready datasets directly in SQL without needing Python or Excel!

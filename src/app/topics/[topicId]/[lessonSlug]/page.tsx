@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { MDXRemote } from "next-mdx-remote/rsc";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
+import SqlInteractiveEditor from "@/components/mdx/SqlInteractiveEditor";
 
 export async function generateStaticParams() {
     // Can be implemented to pre-generate paths
@@ -43,6 +44,7 @@ const components = {
         );
     },
     a: (props: any) => <a className="text-accent-blue hover:text-accent-purple underline underline-offset-4 decoration-accent-blue/40 hover:decoration-accent-purple transition-all" {...props} />,
+    SqlEditor: (props: any) => <SqlInteractiveEditor {...props} />,
 };
 
 export default async function LessonPage(props: { params: Promise<{ topicId: string, lessonSlug: string }> }) {

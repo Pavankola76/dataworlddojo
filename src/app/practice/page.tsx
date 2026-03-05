@@ -18,21 +18,21 @@ const practiceCategories = [
     },
     {
         title: "Python Practice",
-        description: "20+ Python coding challenges focused on data engineering — ETL pipelines, file parsing, API integration, and data transformations.",
+        description: "22 Python coding challenges focused on data engineering — ETL pipelines, file parsing, API integration, decorators, and data transformations.",
         href: "/practice/python",
         icon: <Code2 className="w-8 h-8 text-white" />,
         bgColor: "bg-accent-violet",
-        problems: "20+",
-        companies: "Various",
+        problems: "22",
+        companies: "Google, Amazon, Meta, Netflix",
     },
     {
         title: "PySpark Practice",
-        description: "15+ Apache Spark challenges covering DataFrame operations, window functions, and distributed data processing.",
+        description: "22 Apache Spark challenges covering DataFrame operations, window functions, joins, UDFs, and distributed data processing.",
         href: "/practice/pyspark",
         icon: <Flame className="w-8 h-8 text-white" />,
         bgColor: "bg-accent-orange",
-        problems: "15+",
-        companies: "Various",
+        problems: "22",
+        companies: "Uber, Netflix, Amazon, Google",
     },
 ];
 
